@@ -317,8 +317,13 @@ function renderElenco() {
           <span class="elettore-dettagli">Nato il ${persona.nascita} • ${persona.indirizzo}</span>
         </div>
         <div class="elettore-actions">
-          <button type="button" class="doubt-btn ${isDoubt ? "active" : ""}" title="Segna come in dubbio">
-            ${isDoubt ? "In dubbio" : "Dubbio"}
+          <button type="button" class="doubt-btn ${isDoubt ? "active" : ""}" aria-pressed="${isDoubt}" title="${isDoubt ? "Rimuovi stato in dubbio" : "Segna come in dubbio"}">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"></path>
+              <circle cx="12" cy="17" r="0.8" fill="currentColor"></circle>
+            </svg>
+            <span>${isDoubt ? "In dubbio" : "Dubbio"}</span>
           </button>
           <input type="checkbox" class="vote-checkbox" ${isChecked ? "checked" : ""} aria-label="Voto valido per ${persona.nome}" />
         </div>
