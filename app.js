@@ -11,7 +11,8 @@ const firebaseConfig = {
 const SUFFISSO_UTENTE = "@voti.local";
 const FONT_SCALE_KEY = "i_miei_voti_font_scale";
 const DEVICE_MEMBER_KEY = "i_miei_voti_device_member";
-const MEMBRI_CONSENTITI = ["Tu", "Mamma", "Papà", "Zio"];
+const MEMBRI_CONSENTITI = ["Mattia", "Mamma", "Papà", "Zio"];
+const MEMBRO_PREDEFINITO = MEMBRI_CONSENTITI[0];
 
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
@@ -107,19 +108,19 @@ function formattaNomeUtenteVisibile(emailUtente) {
 /* --- Membro attivo su questo telefono --- */
 function ottieniMembroDispositivo() {
   const salvato = localStorage.getItem(DEVICE_MEMBER_KEY);
-  return MEMBRI_CONSENTITI.includes(salvato) ? salvato : "Tu";
+  return MEMBRI_CONSENTITI.includes(salvato) ? salvato : MEMBRO_PREDEFINITO;
 }
 
 function impostaMembroDispositivo(membro) {
-  const scelto = MEMBRI_CONSENTITI.includes(membro) ? membro : "Tu";
+  const scelto = MEMBRI_CONSENTITI.includes(membro) ? membro : MEMBRO_PREDEFINITO;
   localStorage.setItem(DEVICE_MEMBER_KEY, scelto);
   deviceMemberSelect.value = scelto;
 }
 
 function nomeOperatoreCorrente() {
   const membro = ottieniMembroDispositivo();
-  if (membro && membro !== "Tu") return membro;
-  return auth.currentUser ? formattaNomeUtenteVisibile(auth.currentUser.email) : "Tu";
+  if (membro) return membro;
+  return auth.currentUser ? formattaNomeUtenteVisibile(auth.currentUser.email) : MEMBRO_PREDEFINITO;
 }
 
 deviceMemberSelect.addEventListener("change", (e) => {
