@@ -315,7 +315,37 @@ body {
 .last-sync-label {
   color: #8f95b2;
   font-size: 0.78rem;
+  margin-bottom: 10px;
+}
+
+.device-member-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 7px 11px;
   margin-bottom: 16px;
+}
+
+.device-member-label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.device-member-select {
+  width: auto;
+  background: #141c30;
+  border: 1px solid rgba(88, 200, 255, 0.35);
+  color: var(--icon-cyan);
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
 }
 
 .stats-grid {
