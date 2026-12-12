@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0d0e1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>I Miei Voti - Elenco Elettori</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">📊</div>
+      <span>I Miei Voti</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="topSearchBtn" class="btn-search-top" title="Cerca nominativo">🔍</button>
+      <span class="badge-role">CANDIDATO</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="welcome-section">
+      <h1>Elenco Elettori</h1>
+      <p class="subtitle">1.253 elettori totali • 63 vie e contrade</p>
+    </div>
+
+    <!-- Tabella Grande Voti Validi -->
+    <section class="stats-grid">
+      <div class="stat-card validi-card">
+        <div class="stat-top-bar green-bar"></div>
+        <div class="stat-content">
+          <span class="stat-number green-text" id="validiCount">0</span>
+          <span class="stat-label">VOTI VALIDI</span>
+        </div>
+        <div class="stat-extra">
+          <span id="percentualeVoti">0%</span> degli elettori
+        </div>
+      </div>
+    </section>
+
+    <!-- Ricerca, Filtro Via e Backup -->
+    <section id="controlsCard" class="controls-card">
+      <div class="search-row">
+        <span class="search-prefix">🔍</span>
+        <input type="text" id="searchInput" placeholder="Cerca nome, cognome, via o civico..." autocomplete="off" />
+        <button id="clearSearch" class="btn-icon" title="Cancella ricerca">✕</button>
+      </div>
+
+      <div class="filter-row">
+        <select id="viaFilter">
+          <option value="TUTTE">📍 Tutte le vie / contrade</option>
+        </select>
+        <label class="toggle-only-checked">
+          <input type="checkbox" id="onlyCheckedFilter" />
+          <span>Solo spuntati</span>
+        </label>
+      </div>
+
+      <div class="backup-row">
+        <button id="exportBtn" class="btn-secondary">📤 Esporta voti</button>
+        <button id="importBtn" class="btn-secondary">📥 Importa voti</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" />
+      </div>
+    </section>
+
+    <!-- Elenco Vie ed Elettori -->
+    <section id="elencoContainer" class="elenco-container"></section>
+  </main>
+
+  <!-- Banner Installa App -->
+  <div id="installBanner" class="install-banner">
+    <div class="install-text">
+      <span class="phone-emoji">📱</span>
+      <span>Installa l'app sul tuo telefono!</span>
+    </div>
+    <button id="installBtn" class="install-btn">Installa</button>
+  </div>
+
+  <!-- Guida iPhone -->
+  <div id="iosModal" class="modal hidden">
+    <div class="modal-box">
+      <h3>Installa su iPhone / iPad</h3>
+      <p>1. Tocca l'icona <strong>Condividi</strong> (quadrato con freccia in su) in basso in Safari.</p>
+      <p>2. Scorri e tocca <strong>"Aggiungi alla schermata Home"</strong>.</p>
+      <button id="closeIosModal" class="install-btn" style="width:100%; margin-top:12px;">Ho capito</button>
+    </div>
+  </div>
+
+  <script src="dati.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
