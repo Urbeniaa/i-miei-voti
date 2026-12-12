@@ -726,7 +726,6 @@ auth.onAuthStateChanged((user) => {
   if (user) {
     loginScreen.classList.add("hidden");
     appMain.classList.remove("hidden");
-    reloadPageBtn.classList.remove("hidden");
     logoutBtn.classList.remove("hidden");
     fontSizeBtn.classList.remove("hidden");
     historyNavBtn.classList.remove("hidden");
@@ -740,7 +739,6 @@ auth.onAuthStateChanged((user) => {
     fermaAscoltoTempoReale();
     apriVistaElenco();
     appMain.classList.add("hidden");
-    reloadPageBtn.classList.add("hidden");
     logoutBtn.classList.add("hidden");
     fontSizeBtn.classList.add("hidden");
     fontSizePopover.classList.add("hidden");
