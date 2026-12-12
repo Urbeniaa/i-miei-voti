@@ -1,0 +1,15 @@
+{
+  "name": "I Miei Voti",
+  "short_name": "I Miei Voti",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d0e1a",
+  "theme_color": "#0d0e1a",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/1584/1584892.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
