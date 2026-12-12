@@ -18,15 +18,36 @@
       <span>I Miei Voti</span>
     </div>
     <div class="topbar-actions">
-      <button id="topSearchBtn" class="btn-search-top" title="Cerca nominativo">🔍</button>
+      <button id="topSearchBtn" class="btn-search-top hidden" title="Cerca nominativo">🔍</button>
+      <button id="logoutBtn" class="btn-logout hidden" title="Esci">Esci</button>
       <span class="badge-role">CANDIDATO</span>
     </div>
   </header>
 
-  <main class="container">
+  <!-- Schermata di Login -->
+  <section id="loginScreen" class="login-wrapper">
+    <div class="login-card">
+      <h2>Accesso Riservato</h2>
+      <p class="login-subtitle">Inserisci nome utente e password assegnate per visualizzare e aggiornare i voti in tempo reale.</p>
+      <form id="loginForm" class="login-form">
+        <label for="loginUsername">Nome utente</label>
+        <input type="text" id="loginUsername" placeholder="es. famiglia" required autocomplete="username" />
+
+        <label for="loginPassword">Password</label>
+        <input type="password" id="loginPassword" placeholder="Inserisci password" required autocomplete="current-password" />
+
+        <button type="submit" id="loginSubmitBtn" class="btn-primary">Accedi</button>
+        <p id="loginError" class="login-error hidden"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Contenuto App (visibile solo dopo l'accesso) -->
+  <main id="appMain" class="container hidden">
     <div class="welcome-section">
       <h1>Elenco Elettori</h1>
       <p class="subtitle">1.253 elettori totali • 63 vie e contrade</p>
+      <p id="activeUserLabel" class="active-user-label"></p>
     </div>
 
     <!-- Tabella Grande Voti Validi -->
@@ -90,6 +111,10 @@
       <button id="closeIosModal" class="install-btn" style="width:100%; margin-top:12px;">Ho capito</button>
     </div>
   </div>
+
+  <script src="https://www.gstatic.com/firebasejs/11.4.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.4.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.4.0/firebase-database-compat.js"></script>
 
   <script src="dati.js"></script>
   <script src="app.js"></script>
