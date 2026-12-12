@@ -1,4 +1,4 @@
-const CACHE_NAME = "i-miei-voti-v2";
+const CACHE_NAME = "i-miei-voti-v3";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -9,7 +9,6 @@ const ASSETS_TO_CACHE = [
 ];
 
 self.addEventListener("install", (event) => {
-  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE))
   );
@@ -27,13 +26,19 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Per i file principali (HTML, CSS, JS) prova prima la rete, così ricevi subito le novità
+  // Per i file principali prova prima la rete, così ricevi subito le novità
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
