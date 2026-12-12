@@ -17,9 +17,11 @@ const db = firebase.database();
 const votiRef = db.ref("voti");
 const dubbiRef = db.ref("dubbi");
 const metaRef = db.ref("metaAggiornamento");
+const storicoRef = db.ref("storicoSelezioni");
 
 let votiSalvati = {};
 let dubbiSalvati = {};
+let storicoSelezioni = {};
 let filtroViePopolato = false;
 let listenerAttivi = false;
 let inizializzazioneCompletata = false;
@@ -27,6 +29,7 @@ let ultimoUndo = null;
 let undoTimer = null;
 let deferredPrompt = null;
 let waitingWorker = null;
+let modalitaModificaStorico = false;
 
 const loginScreen = document.getElementById("loginScreen");
 const loginForm = document.getElementById("loginForm");
@@ -36,6 +39,14 @@ const loginSubmitBtn = document.getElementById("loginSubmitBtn");
 const loginError = document.getElementById("loginError");
 
 const appMain = document.getElementById("appMain");
+const mainListView = document.getElementById("mainListView");
+const historyView = document.getElementById("historyView");
+const historyNavBtn = document.getElementById("historyNavBtn");
+const brandStatic = document.getElementById("brandStatic");
+const backToListBtn = document.getElementById("backToListBtn");
+const toggleEditHistoryBtn = document.getElementById("toggleEditHistoryBtn");
+const historyListContainer = document.getElementById("historyListContainer");
+
 const activeUserLabel = document.getElementById("activeUserLabel");
 const lastSyncLabel = document.getElementById("lastSyncLabel");
 const logoutBtn = document.getElementById("logoutBtn");
@@ -89,6 +100,47 @@ function formattaNomeUtenteVisibile(emailUtente) {
     ? emailUtente.slice(0, -SUFFISSO_UTENTE.length)
     : emailUtente;
 }
+
+/* --- Navigazione Elenco / Storico --- */
+function apriVistaStorico() {
+  if (!auth.currentUser) return;
+  mainListView.classList.add("hidden");
+  historyView.classList.remove("hidden");
+  historyNavBtn.classList.add("active");
+  renderStorico();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function apriVistaElenco() {
+  historyView.classList.add("hidden");
+  mainListView.classList.remove("hidden");
+  historyNavBtn.classList.remove("active");
+  modalitaModificaStorico = false;
+  aggiornaBottoneModificaStorico();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function aggiornaBottoneModificaStorico() {
+  toggleEditHistoryBtn.classList.toggle("active", modalitaModificaStorico);
+  toggleEditHistoryBtn.setAttribute("aria-pressed", String(modalitaModificaStorico));
+}
+
+historyNavBtn.addEventListener("click", () => {
+  const storicoVisibile = !historyView.classList.contains("hidden");
+  if (storicoVisibile) {
+    apriVistaElenco();
+  } else {
+    apriVistaStorico();
+  }
+});
+
+backToListBtn.addEventListener("click", apriVistaElenco);
+
+toggleEditHistoryBtn.addEventListener("click", () => {
+  modalitaModificaStorico = !modalitaModificaStorico;
+  aggiornaBottoneModificaStorico();
+  renderStorico();
+});
 
 /* --- Dimensione testo globale --- */
 function applicaScalaTesto(percento) {
@@ -158,6 +210,101 @@ function aggiornaEtichettaSync(meta) {
   lastSyncLabel.classList.remove("hidden");
 }
 
+function trovaPersonaConVia(progId) {
+  if (typeof ELETTORI_DATA === "undefined") return null;
+  for (const gruppo of ELETTORI_DATA) {
+    const trovata = gruppo.persone.find((p) => String(p.prog) === String(progId));
+    if (trovata) {
+      return { persona: trovata, via: gruppo.via };
+    }
+  }
+  return null;
+}
+
+function aggiungiVoceStorico(progId, tipo) {
+  if (!auth.currentUser) return;
+  const info = trovaPersonaConVia(progId);
+  const nome = info ? info.persona.nome : `#${progId}`;
+  const via = info ? info.via : "";
+  const utente = formattaNomeUtenteVisibile(auth.currentUser.email);
+  const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+
+  storicoRef.push({
+    progId: String(progId),
+    nome,
+    via,
+    tipo,
+    utente,
+    ora,
+    timestamp: Date.now()
+  }).catch(() => {});
+}
+
+function rimuoviVoceStorico(entryId, entry) {
+  if (!auth.currentUser || !entry) return;
+  const idStr = String(entry.progId);
+  if (entry.tipo === "sicuro") {
+    votiRef.child(idStr).set(null);
+  } else if (entry.tipo === "dubbio") {
+    dubbiRef.child(idStr).set(null);
+  }
+  storicoRef.child(String(entryId)).set(null);
+  registraAggiornamento(`rimosso da storico: ${entry.nome}`);
+}
+
+function renderStorico() {
+  if (!auth.currentUser || historyView.classList.contains("hidden")) return;
+
+  const voci = Object.entries(storicoSelezioni || {})
+    .filter(([, item]) => {
+      if (!item || (item.tipo !== "sicuro" && item.tipo !== "dubbio")) return false;
+      const idStr = String(item.progId);
+      if (item.tipo === "sicuro") return !!votiSalvati[idStr];
+      return !!dubbiSalvati[idStr];
+    })
+    .sort((a, b) => (b[1].timestamp || 0) - (a[1].timestamp || 0));
+
+  historyListContainer.innerHTML = "";
+
+  if (voci.length === 0) {
+    historyListContainer.innerHTML = `<p style="text-align:center; color:#8f95b2; padding:28px;">Nessuna selezione registrata in voto sicuro o in dubbio.</p>`;
+    return;
+  }
+
+  voci.forEach(([entryId, item]) => {
+    const row = document.createElement("div");
+    row.className = "history-item";
+
+    const isSicuro = item.tipo === "sicuro";
+    const etichettaStato = isSicuro ? "Voto sicuro" : "In dubbio";
+    const classeTag = isSicuro ? "sicuro" : "dubbio";
+    const dettaglioVia = item.via ? ` • ${item.via}` : "";
+    const dettaglioUtente = item.utente ? `Salvato da ${item.utente}` : "Salvato";
+    const dettaglioOra = item.ora ? ` • ${item.ora}` : "";
+
+    row.innerHTML = `
+      <div class="history-item-main">
+        <div class="history-item-top">
+          <span class="history-person-name">${item.nome}</span>
+          <span class="history-tag ${classeTag}">${etichettaStato}</span>
+        </div>
+        <span class="history-meta">${dettaglioUtente}${dettaglioOra}${dettaglioVia}</span>
+      </div>
+    `;
+
+    if (modalitaModificaStorico) {
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "history-delete-btn";
+      delBtn.textContent = "Elimina";
+      delBtn.addEventListener("click", () => rimuoviVoceStorico(entryId, item));
+      row.appendChild(delBtn);
+    }
+
+    historyListContainer.appendChild(row);
+  });
+}
+
 /* --- Annulla rimozione spunta --- */
 function mostraUndo(progId, nomePersona, statoPrecedente) {
   clearTimeout(undoTimer);
@@ -177,49 +324,51 @@ undoActionBtn.addEventListener("click", () => {
   undoToast.classList.add("hidden");
   ultimoUndo = null;
   votiRef.child(String(progId)).set(statoPrecedente ? true : null);
+  if (statoPrecedente) {
+    aggiungiVoceStorico(progId, "sicuro");
+  }
   registraAggiornamento("spunta ripristinata");
 });
 
-function trovaPersona(progId) {
-  if (typeof ELETTORI_DATA === "undefined") return null;
-  for (const gruppo of ELETTORI_DATA) {
-    const trovata = gruppo.persone.find((p) => String(p.prog) === String(progId));
-    if (trovata) return trovata;
-  }
-  return null;
-}
-
 function toggleVoto(progId) {
   if (!auth.currentUser) return;
-  const eraValido = !!votiSalvati[progId];
+  const idStr = String(progId);
+  const eraValido = !!votiSalvati[idStr];
   const nuovoStato = !eraValido ? true : null;
 
-  votiRef.child(String(progId)).set(nuovoStato);
-  if (nuovoStato === true && dubbiSalvati[progId]) {
-    dubbiRef.child(String(progId)).set(null);
+  votiRef.child(idStr).set(nuovoStato);
+  if (nuovoStato === true) {
+    if (dubbiSalvati[idStr]) {
+      dubbiRef.child(idStr).set(null);
+    }
+    aggiungiVoceStorico(idStr, "sicuro");
   }
 
-  const persona = trovaPersona(progId);
-  const nome = persona ? persona.nome : `#${progId}`;
+  const info = trovaPersonaConVia(idStr);
+  const nome = info ? info.persona.nome : `#${idStr}`;
   registraAggiornamento(nuovoStato ? `voto: ${nome}` : `rimosso: ${nome}`);
 
   if (eraValido) {
-    mostraUndo(progId, nome, true);
+    mostraUndo(idStr, nome, true);
   }
 }
 
 function toggleDubbio(progId) {
   if (!auth.currentUser) return;
-  const eraInDubbio = !!dubbiSalvati[progId];
+  const idStr = String(progId);
+  const eraInDubbio = !!dubbiSalvati[idStr];
   const nuovoDubbio = !eraInDubbio ? true : null;
 
-  dubbiRef.child(String(progId)).set(nuovoDubbio);
-  if (nuovoDubbio === true && votiSalvati[progId]) {
-    votiRef.child(String(progId)).set(null);
+  dubbiRef.child(idStr).set(nuovoDubbio);
+  if (nuovoDubbio === true) {
+    if (votiSalvati[idStr]) {
+      votiRef.child(idStr).set(null);
+    }
+    aggiungiVoceStorico(idStr, "dubbio");
   }
 
-  const persona = trovaPersona(progId);
-  const nome = persona ? persona.nome : `#${progId}`;
+  const info = trovaPersonaConVia(idStr);
+  const nome = info ? info.persona.nome : `#${idStr}`;
   registraAggiornamento(nuovoDubbio ? `in dubbio: ${nome}` : `dubbio tolto: ${nome}`);
 }
 
@@ -365,6 +514,7 @@ function renderElenco() {
 function aggiornaVistaDati() {
   aggiornaContatore();
   renderElenco();
+  renderStorico();
 }
 
 function avviaAscoltoTempoReale() {
@@ -395,6 +545,11 @@ function avviaAscoltoTempoReale() {
     aggiornaVistaDati();
   });
 
+  storicoRef.on("value", (snapshot) => {
+    storicoSelezioni = snapshot.val() || {};
+    renderStorico();
+  });
+
   metaRef.on("value", (snapshot) => {
     aggiornaEtichettaSync(snapshot.val());
   });
@@ -404,14 +559,17 @@ function fermaAscoltoTempoReale() {
   if (!listenerAttivi) return;
   votiRef.off("value");
   dubbiRef.off("value");
+  storicoRef.off("value");
   metaRef.off("value");
   listenerAttivi = false;
   inizializzazioneCompletata = false;
   votiSalvati = {};
   dubbiSalvati = {};
+  storicoSelezioni = {};
   aggiornaContatore();
   lastSyncLabel.classList.add("hidden");
   elencoContainer.innerHTML = "";
+  historyListContainer.innerHTML = "";
 }
 
 loginForm.addEventListener("submit", async (e) => {
@@ -436,6 +594,7 @@ loginForm.addEventListener("submit", async (e) => {
 logoutBtn.addEventListener("click", async () => {
   fontSizePopover.classList.add("hidden");
   fontSizeBtn.classList.remove("active");
+  apriVistaElenco();
   fermaAscoltoTempoReale();
   await auth.signOut();
 });
@@ -446,16 +605,21 @@ auth.onAuthStateChanged((user) => {
     appMain.classList.remove("hidden");
     logoutBtn.classList.remove("hidden");
     fontSizeBtn.classList.remove("hidden");
+    historyNavBtn.classList.remove("hidden");
+    brandStatic.classList.add("hidden");
     const nomeUtente = formattaNomeUtenteVisibile(user.email);
     activeUserLabel.textContent = `Utente: ${nomeUtente} • Sincronizzazione live attiva`;
     popolaFiltroVie();
     avviaAscoltoTempoReale();
   } else {
     fermaAscoltoTempoReale();
+    apriVistaElenco();
     appMain.classList.add("hidden");
     logoutBtn.classList.add("hidden");
     fontSizeBtn.classList.add("hidden");
     fontSizePopover.classList.add("hidden");
+    historyNavBtn.classList.add("hidden");
+    brandStatic.classList.remove("hidden");
     loginScreen.classList.remove("hidden");
   }
 });
