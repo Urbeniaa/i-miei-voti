@@ -71,6 +71,20 @@ body {
   color: #c084fc;
 }
 
+.brand-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 4px 8px 4px 2px;
+  cursor: pointer;
+}
+
+.brand-btn:hover,
+.brand-btn.active {
+  background: rgba(88, 200, 255, 0.08);
+  border-color: rgba(88, 200, 255, 0.35);
+}
+
 .brand-icon {
   width: 30px;
   height: 30px;
@@ -116,17 +130,6 @@ body {
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
-}
-
-.badge-role {
-  background: rgba(236, 72, 153, 0.15);
-  color: #f472b6;
-  border: 1px solid rgba(236, 72, 153, 0.35);
-  padding: 4px 10px;
-  border-radius: 20px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.5px;
 }
 
 /* Pannello Dimensione Testo */
@@ -623,6 +626,141 @@ input[type="text"]:focus, select:focus {
   min-width: 26px;
   accent-color: var(--green-valid);
   cursor: pointer;
+}
+
+/* Vista Storico */
+.history-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.history-header-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.history-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.history-back-btn {
+  background: #141c30;
+  border: 1px solid rgba(88, 200, 255, 0.32);
+  color: var(--icon-cyan);
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.history-edit-btn {
+  background: #141c30;
+  border: 1px solid rgba(88, 200, 255, 0.35);
+  color: var(--icon-cyan);
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.history-edit-btn.active {
+  background: rgba(88, 200, 255, 0.18);
+  border-color: var(--icon-cyan);
+  color: #ffffff;
+}
+
+.history-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.history-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 13px 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.history-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.history-item-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.history-person-name {
+  font-weight: 700;
+  font-size: 0.96rem;
+  color: #ffffff;
+}
+
+.history-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.history-tag.sicuro {
+  background: rgba(0, 217, 126, 0.16);
+  color: var(--green-valid);
+  border: 1px solid rgba(0, 217, 126, 0.35);
+}
+
+.history-tag.dubbio {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.history-meta {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.history-delete-btn {
+  background: rgba(248, 113, 113, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+  padding: 7px 11px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.history-delete-btn:hover {
+  background: rgba(248, 113, 113, 0.24);
 }
 
 /* Toast Annulla */
