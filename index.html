@@ -13,16 +13,27 @@
 <body>
 
   <header class="topbar">
-    <div class="brand">
+    <button id="historyNavBtn" class="brand brand-btn hidden" type="button" title="Apri storico verificati e in dubbio" aria-label="Apri storico verificati e in dubbio">
       <div class="brand-icon" aria-hidden="true">
         <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 19V13"></path>
-          <path d="M12 19V5"></path>
-          <path d="M20 19v-9"></path>
+          <path d="M6 5v14"></path>
+          <path d="M12 5v14"></path>
+          <path d="M18 5v14"></path>
+        </svg>
+      </div>
+      <span>I Miei Voti</span>
+    </button>
+    <div id="brandStatic" class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 5v14"></path>
+          <path d="M12 5v14"></path>
+          <path d="M18 5v14"></path>
         </svg>
       </div>
       <span>I Miei Voti</span>
     </div>
+
     <div class="topbar-actions">
       <button id="fontSizeBtn" class="btn-icon-top hidden" type="button" title="Dimensione testo" aria-label="Dimensione testo">
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -71,82 +82,105 @@
 
   <!-- Contenuto App (visibile solo dopo l'accesso) -->
   <main id="appMain" class="container hidden">
-    <div class="welcome-section">
-      <h1>Elenco Elettori</h1>
-      <p class="subtitle">1.253 elettori totali • 63 vie e contrade</p>
-      <p id="activeUserLabel" class="active-user-label"></p>
-      <p id="lastSyncLabel" class="last-sync-label hidden"></p>
+    <!-- Vista Principale Elenco -->
+    <div id="mainListView">
+      <div class="welcome-section">
+        <h1>Elenco Elettori</h1>
+        <p class="subtitle">1.253 elettori totali • 63 vie e contrade</p>
+        <p id="activeUserLabel" class="active-user-label"></p>
+        <p id="lastSyncLabel" class="last-sync-label hidden"></p>
+      </div>
+
+      <!-- Tabella Grande Voti Validi + In Dubbio -->
+      <section class="stats-grid">
+        <div class="stat-card validi-card">
+          <div class="stat-top-bar green-bar"></div>
+          <div class="stat-content">
+            <span class="stat-number green-text" id="validiCount">0</span>
+            <span class="stat-label">VOTI VALIDI</span>
+          </div>
+          <div class="stat-extra">
+            <span><strong id="percentualeVoti">0%</strong> degli elettori • <strong id="dubbiCount">0</strong> in dubbio</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ricerca, Filtro Via e Backup -->
+      <section id="controlsCard" class="controls-card">
+        <div class="search-row">
+          <span class="search-prefix" aria-hidden="true">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10.5" cy="10.5" r="6.5"></circle>
+              <line x1="15.5" y1="15.5" x2="21" y2="21"></line>
+            </svg>
+          </span>
+          <input type="text" id="searchInput" placeholder="Cerca nome, cognome, via o civico..." autocomplete="off" />
+          <button id="clearSearch" class="btn-icon" type="button" title="Cancella ricerca" aria-label="Cancella ricerca">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="filter-row">
+          <select id="viaFilter">
+            <option value="TUTTE">Tutte le vie / contrade</option>
+          </select>
+          <label class="toggle-only-checked">
+            <input type="checkbox" id="onlyCheckedFilter" />
+            <span>Solo spuntati</span>
+          </label>
+          <label class="toggle-only-doubt">
+            <input type="checkbox" id="onlyDoubtFilter" />
+            <span>Solo in dubbio</span>
+          </label>
+        </div>
+
+        <div class="backup-row">
+          <button id="exportBtn" class="btn-secondary" type="button">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 15V3"></path>
+              <path d="M7 8l5-5 5 5"></path>
+              <path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path>
+            </svg>
+            <span>Esporta voti</span>
+          </button>
+          <button id="importBtn" class="btn-secondary" type="button">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"></path>
+              <path d="M7 10l5 5 5-5"></path>
+              <path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path>
+            </svg>
+            <span>Importa voti</span>
+          </button>
+          <input type="file" id="importFile" accept=".json" style="display:none" />
+        </div>
+      </section>
+
+      <!-- Elenco Vie ed Elettori -->
+      <section id="elencoContainer" class="elenco-container"></section>
     </div>
 
-    <!-- Tabella Grande Voti Validi + In Dubbio -->
-    <section class="stats-grid">
-      <div class="stat-card validi-card">
-        <div class="stat-top-bar green-bar"></div>
-        <div class="stat-content">
-          <span class="stat-number green-text" id="validiCount">0</span>
-          <span class="stat-label">VOTI VALIDI</span>
+    <!-- Vista Secondaria Storico Verificati e In Dubbio -->
+    <section id="historyView" class="history-view hidden" aria-label="Storico voti sicuri e in dubbio">
+      <div class="history-header-card">
+        <div class="history-top-row">
+          <button id="backToListBtn" class="history-back-btn" type="button">← Elenco</button>
+          <button id="toggleEditHistoryBtn" class="history-edit-btn" type="button" aria-pressed="false">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+            </svg>
+            <span>Modifica</span>
+          </button>
         </div>
-        <div class="stat-extra">
-          <span><strong id="percentualeVoti">0%</strong> degli elettori • <strong id="dubbiCount">0</strong> in dubbio</span>
-        </div>
+        <h1 class="history-title">Storico Selezioni</h1>
+        <p class="subtitle">Solo nominativi salvati come voto sicuro o in dubbio</p>
       </div>
+
+      <div id="historyListContainer" class="history-list"></div>
     </section>
-
-    <!-- Ricerca, Filtro Via e Backup -->
-    <section id="controlsCard" class="controls-card">
-      <div class="search-row">
-        <span class="search-prefix" aria-hidden="true">
-          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="10.5" cy="10.5" r="6.5"></circle>
-            <line x1="15.5" y1="15.5" x2="21" y2="21"></line>
-          </svg>
-        </span>
-        <input type="text" id="searchInput" placeholder="Cerca nome, cognome, via o civico..." autocomplete="off" />
-        <button id="clearSearch" class="btn-icon" type="button" title="Cancella ricerca" aria-label="Cancella ricerca">
-          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-
-      <div class="filter-row">
-        <select id="viaFilter">
-          <option value="TUTTE">Tutte le vie / contrade</option>
-        </select>
-        <label class="toggle-only-checked">
-          <input type="checkbox" id="onlyCheckedFilter" />
-          <span>Solo spuntati</span>
-        </label>
-        <label class="toggle-only-doubt">
-          <input type="checkbox" id="onlyDoubtFilter" />
-          <span>Solo in dubbio</span>
-        </label>
-      </div>
-
-      <div class="backup-row">
-        <button id="exportBtn" class="btn-secondary" type="button">
-          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 15V3"></path>
-            <path d="M7 8l5-5 5 5"></path>
-            <path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path>
-          </svg>
-          <span>Esporta voti</span>
-        </button>
-        <button id="importBtn" class="btn-secondary" type="button">
-          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3v12"></path>
-            <path d="M7 10l5 5 5-5"></path>
-            <path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path>
-          </svg>
-          <span>Importa voti</span>
-        </button>
-        <input type="file" id="importFile" accept=".json" style="display:none" />
-      </div>
-    </section>
-
-    <!-- Elenco Vie ed Elettori -->
-    <section id="elencoContainer" class="elenco-container"></section>
   </main>
 
   <!-- Toast Annulla Rimozione Spunta -->
