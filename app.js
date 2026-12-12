@@ -268,9 +268,24 @@ function trovaPersonaConVia(progId) {
   return null;
 }
 
+function rimuoviVociPrecedentiPersona(idStr) {
+  const aggiornamenti = {};
+  Object.entries(storicoSelezioni || {}).forEach(([key, item]) => {
+    if (item && String(item.progId) === idStr) {
+      delete storicoSelezioni[key];
+      aggiornamenti[key] = null;
+    }
+  });
+  if (Object.keys(aggiornamenti).length > 0) {
+    storicoRef.update(aggiornamenti).catch(() => {});
+  }
+}
+
 function aggiungiVoceStorico(progId, tipo) {
   if (!auth.currentUser) return;
   const idStr = String(progId);
+  rimuoviVociPrecedentiPersona(idStr);
+
   const info = trovaPersonaConVia(idStr);
   const nome = info ? info.persona.nome : `#${idStr}`;
   const via = info ? info.via : "";
@@ -303,6 +318,7 @@ function rimuoviVoceStorico(entryId, entry) {
     delete dubbiSalvati[idStr];
     dubbiRef.child(idStr).set(null);
   }
+  rimuoviVociPrecedentiPersona(idStr);
   delete storicoSelezioni[String(entryId)];
   storicoRef.child(String(entryId)).set(null);
   registraAggiornamento(`rimosso da storico: ${entry.nome}`);
@@ -310,16 +326,27 @@ function rimuoviVoceStorico(entryId, entry) {
 }
 
 function renderStorico() {
-  if (!auth.currentUser || historyView.classList.contains("hidden")) return;
+  if (!auth.currentUser) {
+    historyListContainer.innerHTML = "";
+    return;
+  }
 
-  const voci = Object.entries(storicoSelezioni || {})
-    .filter(([, item]) => {
-      if (!item || (item.tipo !== "sicuro" && item.tipo !== "dubbio")) return false;
-      const idStr = String(item.progId);
-      if (item.tipo === "sicuro") return !!votiSalvati[idStr];
-      return !!dubbiSalvati[idStr];
-    })
-    .sort((a, b) => (b[1].timestamp || 0) - (a[1].timestamp || 0));
+  const perPersona = new Map();
+  Object.entries(storicoSelezioni || {}).forEach(([entryId, item]) => {
+    if (!item || (item.tipo !== "sicuro" && item.tipo !== "dubbio")) return;
+    const idStr = String(item.progId);
+    const attivo = item.tipo === "sicuro" ? !!votiSalvati[idStr] : !!dubbiSalvati[idStr];
+    if (!attivo) return;
+
+    const esistente = perPersona.get(idStr);
+    if (!esistente || (item.timestamp || 0) >= (esistente.item.timestamp || 0)) {
+      perPersona.set(idStr, { entryId, item });
+    }
+  });
+
+  const voci = Array.from(perPersona.values()).sort(
+    (a, b) => (b.item.timestamp || 0) - (a.item.timestamp || 0)
+  );
 
   historyListContainer.innerHTML = "";
 
@@ -328,7 +355,7 @@ function renderStorico() {
     return;
   }
 
-  voci.forEach(([entryId, item]) => {
+  voci.forEach(({ entryId, item }) => {
     const row = document.createElement("div");
     row.className = "history-item";
 
@@ -413,6 +440,7 @@ function toggleVoto(progId) {
   } else {
     delete votiSalvati[idStr];
     votiRef.child(idStr).set(null);
+    rimuoviVociPrecedentiPersona(idStr);
   }
 
   const info = trovaPersonaConVia(idStr);
@@ -440,6 +468,7 @@ function toggleDubbio(progId) {
   } else {
     delete dubbiSalvati[idStr];
     dubbiRef.child(idStr).set(null);
+    rimuoviVociPrecedentiPersona(idStr);
   }
 
   const info = trovaPersonaConVia(idStr);
