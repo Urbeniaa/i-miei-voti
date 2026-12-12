@@ -8,18 +8,25 @@ const firebaseConfig = {
   appId: "1:998747726033:web:badbfa41c141c85d7f65f0"
 };
 
-// Suffisso fisso aggiunto automaticamente a qualsiasi nome utente inserito senza "@"
 const SUFFISSO_UTENTE = "@voti.local";
+const FONT_SCALE_KEY = "i_miei_voti_font_scale";
 
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.database();
 const votiRef = db.ref("voti");
+const dubbiRef = db.ref("dubbi");
+const metaRef = db.ref("metaAggiornamento");
 
 let votiSalvati = {};
+let dubbiSalvati = {};
 let filtroViePopolato = false;
-let listenerAttivo = false;
+let listenerAttivi = false;
+let inizializzazioneCompletata = false;
+let ultimoUndo = null;
+let undoTimer = null;
 let deferredPrompt = null;
+let waitingWorker = null;
 
 const loginScreen = document.getElementById("loginScreen");
 const loginForm = document.getElementById("loginForm");
@@ -30,27 +37,48 @@ const loginError = document.getElementById("loginError");
 
 const appMain = document.getElementById("appMain");
 const activeUserLabel = document.getElementById("activeUserLabel");
+const lastSyncLabel = document.getElementById("lastSyncLabel");
 const logoutBtn = document.getElementById("logoutBtn");
-const topSearchBtn = document.getElementById("topSearchBtn");
-const controlsCard = document.getElementById("controlsCard");
+
+const fontSizeBtn = document.getElementById("fontSizeBtn");
+const fontSizePopover = document.getElementById("fontSizePopover");
+const fontDecreaseBtn = document.getElementById("fontDecreaseBtn");
+const fontIncreaseBtn = document.getElementById("fontIncreaseBtn");
+const fontResetBtn = document.getElementById("fontResetBtn");
+const fontScaleValue = document.getElementById("fontScaleValue");
+
+const updateBanner = document.getElementById("updateBanner");
+const reloadUpdateBtn = document.getElementById("reloadUpdateBtn");
 
 const validiCountEl = document.getElementById("validiCount");
 const percentualeVotiEl = document.getElementById("percentualeVoti");
+const dubbiCountEl = document.getElementById("dubbiCount");
+
 const searchInput = document.getElementById("searchInput");
 const clearSearchBtn = document.getElementById("clearSearch");
 const viaFilter = document.getElementById("viaFilter");
 const onlyCheckedFilter = document.getElementById("onlyCheckedFilter");
+const onlyDoubtFilter = document.getElementById("onlyDoubtFilter");
 const elencoContainer = document.getElementById("elencoContainer");
+
+const undoToast = document.getElementById("undoToast");
+const undoToastText = document.getElementById("undoToastText");
+const undoActionBtn = document.getElementById("undoActionBtn");
+
 const installBtn = document.getElementById("installBtn");
 const iosModal = document.getElementById("iosModal");
 const closeIosModal = document.getElementById("closeIosModal");
 
-function normalizzaIdentificativo(valore) {
-  const pulito = valore
+function normalizzaTesto(testo) {
+  return String(testo || "")
     .trim()
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
+}
+
+function normalizzaIdentificativo(valore) {
+  const pulito = normalizzaTesto(valore);
   if (!pulito) return "";
   return pulito.includes("@") ? pulito : `${pulito}${SUFFISSO_UTENTE}`;
 }
@@ -60,6 +88,139 @@ function formattaNomeUtenteVisibile(emailUtente) {
   return emailUtente.endsWith(SUFFISSO_UTENTE)
     ? emailUtente.slice(0, -SUFFISSO_UTENTE.length)
     : emailUtente;
+}
+
+/* --- Dimensione testo globale --- */
+function applicaScalaTesto(percento) {
+  const clamped = Math.max(85, Math.min(130, percento));
+  document.documentElement.style.fontSize = `${(16 * clamped) / 100}px`;
+  fontScaleValue.textContent = `${clamped}%`;
+  localStorage.setItem(FONT_SCALE_KEY, String(clamped));
+}
+
+function inizializzaScalaTesto() {
+  const salvata = parseInt(localStorage.getItem(FONT_SCALE_KEY) || "100", 10);
+  applicaScalaTesto(Number.isNaN(salvata) ? 100 : salvata);
+}
+
+fontSizeBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const siApre = fontSizePopover.classList.contains("hidden");
+  fontSizePopover.classList.toggle("hidden", !siApre);
+  fontSizeBtn.classList.toggle("active", siApre);
+});
+
+fontDecreaseBtn.addEventListener("click", () => {
+  const attuale = parseInt(localStorage.getItem(FONT_SCALE_KEY) || "100", 10);
+  applicaScalaTesto(attuale - 5);
+});
+
+fontIncreaseBtn.addEventListener("click", () => {
+  const attuale = parseInt(localStorage.getItem(FONT_SCALE_KEY) || "100", 10);
+  applicaScalaTesto(attuale + 5);
+});
+
+fontResetBtn.addEventListener("click", () => {
+  applicaScalaTesto(100);
+});
+
+document.addEventListener("click", (e) => {
+  if (
+    !fontSizePopover.classList.contains("hidden") &&
+    !fontSizePopover.contains(e.target) &&
+    !fontSizeBtn.contains(e.target)
+  ) {
+    fontSizePopover.classList.add("hidden");
+    fontSizeBtn.classList.remove("active");
+  }
+});
+
+/* --- Tracciamento ultima modifica --- */
+function registraAggiornamento(dettaglio) {
+  if (!auth.currentUser) return;
+  const utente = formattaNomeUtenteVisibile(auth.currentUser.email);
+  const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  metaRef.set({
+    utente,
+    ora,
+    dettaglio: dettaglio || ""
+  }).catch(() => {});
+}
+
+function aggiornaEtichettaSync(meta) {
+  if (!meta || !meta.ora) {
+    lastSyncLabel.classList.add("hidden");
+    return;
+  }
+  const chi = meta.utente ? ` da ${meta.utente}` : "";
+  const extra = meta.dettaglio ? ` (${meta.dettaglio})` : "";
+  lastSyncLabel.textContent = `Ultimo aggiornamento${chi} alle ${meta.ora}${extra}`;
+  lastSyncLabel.classList.remove("hidden");
+}
+
+/* --- Annulla rimozione spunta --- */
+function mostraUndo(progId, nomePersona, statoPrecedente) {
+  clearTimeout(undoTimer);
+  ultimoUndo = { progId, statoPrecedente };
+  undoToastText.textContent = `Spunta rimossa a ${nomePersona}`;
+  undoToast.classList.remove("hidden");
+  undoTimer = setTimeout(() => {
+    undoToast.classList.add("hidden");
+    ultimoUndo = null;
+  }, 5000);
+}
+
+undoActionBtn.addEventListener("click", () => {
+  if (!ultimoUndo || !auth.currentUser) return;
+  const { progId, statoPrecedente } = ultimoUndo;
+  clearTimeout(undoTimer);
+  undoToast.classList.add("hidden");
+  ultimoUndo = null;
+  votiRef.child(String(progId)).set(statoPrecedente ? true : null);
+  registraAggiornamento("spunta ripristinata");
+});
+
+function trovaPersona(progId) {
+  if (typeof ELETTORI_DATA === "undefined") return null;
+  for (const gruppo of ELETTORI_DATA) {
+    const trovata = gruppo.persone.find((p) => String(p.prog) === String(progId));
+    if (trovata) return trovata;
+  }
+  return null;
+}
+
+function toggleVoto(progId) {
+  if (!auth.currentUser) return;
+  const eraValido = !!votiSalvati[progId];
+  const nuovoStato = !eraValido ? true : null;
+
+  votiRef.child(String(progId)).set(nuovoStato);
+  if (nuovoStato === true && dubbiSalvati[progId]) {
+    dubbiRef.child(String(progId)).set(null);
+  }
+
+  const persona = trovaPersona(progId);
+  const nome = persona ? persona.nome : `#${progId}`;
+  registraAggiornamento(nuovoStato ? `voto: ${nome}` : `rimosso: ${nome}`);
+
+  if (eraValido) {
+    mostraUndo(progId, nome, true);
+  }
+}
+
+function toggleDubbio(progId) {
+  if (!auth.currentUser) return;
+  const eraInDubbio = !!dubbiSalvati[progId];
+  const nuovoDubbio = !eraInDubbio ? true : null;
+
+  dubbiRef.child(String(progId)).set(nuovoDubbio);
+  if (nuovoDubbio === true && votiSalvati[progId]) {
+    votiRef.child(String(progId)).set(null);
+  }
+
+  const persona = trovaPersona(progId);
+  const nome = persona ? persona.nome : `#${progId}`;
+  registraAggiornamento(nuovoDubbio ? `in dubbio: ${nome}` : `dubbio tolto: ${nome}`);
 }
 
 function popolaFiltroVie() {
@@ -75,15 +236,11 @@ function popolaFiltroVie() {
 
 function aggiornaContatore() {
   const totaleVoti = Object.values(votiSalvati).filter(Boolean).length;
+  const totaleDubbi = Object.values(dubbiSalvati).filter(Boolean).length;
   validiCountEl.textContent = totaleVoti;
+  dubbiCountEl.textContent = totaleDubbi;
   const perc = ((totaleVoti / 1253) * 100).toFixed(1);
   percentualeVotiEl.textContent = `${perc}%`;
-}
-
-function toggleVoto(progId) {
-  if (!auth.currentUser) return;
-  const nuovoStato = !votiSalvati[progId] ? true : null;
-  votiRef.child(String(progId)).set(nuovoStato);
 }
 
 function renderElenco() {
@@ -97,9 +254,12 @@ function renderElenco() {
     return;
   }
 
-  const query = searchInput.value.trim().toLowerCase();
+  const terminiRicerca = normalizzaTesto(searchInput.value)
+    .split(/\s+/)
+    .filter(Boolean);
   const viaSelezionata = viaFilter.value;
   const soloSpuntati = onlyCheckedFilter.checked;
+  const soloInDubbio = onlyDoubtFilter.checked;
 
   elencoContainer.innerHTML = "";
   let risultatiTrovati = 0;
@@ -109,13 +269,17 @@ function renderElenco() {
 
     const personeFiltrate = gruppo.persone.filter((p) => {
       const isChecked = !!votiSalvati[p.prog];
+      const isDoubt = !!dubbiSalvati[p.prog];
+
       if (soloSpuntati && !isChecked) return false;
-      if (!query) return true;
-      return (
-        p.nome.toLowerCase().includes(query) ||
-        p.indirizzo.toLowerCase().includes(query) ||
-        String(p.prog).includes(query)
+      if (soloInDubbio && !isDoubt) return false;
+
+      if (terminiRicerca.length === 0) return true;
+
+      const testoIndicizzato = normalizzaTesto(
+        `${p.nome} ${p.indirizzo} ${gruppo.via} ${p.prog}`
       );
+      return terminiRicerca.every((termine) => testoIndicizzato.includes(termine));
     });
 
     if (personeFiltrate.length === 0) return;
@@ -142,24 +306,34 @@ function renderElenco() {
 
     personeFiltrate.forEach((persona) => {
       const isChecked = !!votiSalvati[persona.prog];
+      const isDoubt = !!dubbiSalvati[persona.prog];
+
       const row = document.createElement("div");
-      row.className = `elettore-row ${isChecked ? "checked" : ""}`;
+      row.className = `elettore-row ${isChecked ? "checked" : ""} ${isDoubt ? "doubt" : ""}`;
 
       row.innerHTML = `
         <div class="elettore-info">
           <span class="elettore-nome">${persona.nome}</span>
           <span class="elettore-dettagli">Nato il ${persona.nascita} • ${persona.indirizzo}</span>
         </div>
-        <input type="checkbox" class="vote-checkbox" ${isChecked ? "checked" : ""} />
+        <div class="elettore-actions">
+          <button type="button" class="doubt-btn ${isDoubt ? "active" : ""}" title="Segna come in dubbio">
+            ${isDoubt ? "In dubbio" : "Dubbio"}
+          </button>
+          <input type="checkbox" class="vote-checkbox" ${isChecked ? "checked" : ""} aria-label="Voto valido per ${persona.nome}" />
+        </div>
       `;
 
-      row.addEventListener("click", (e) => {
-        if (e.target.tagName !== "INPUT") {
-          toggleVoto(persona.prog);
-        }
+      const infoEl = row.querySelector(".elettore-info");
+      infoEl.addEventListener("click", () => toggleVoto(persona.prog));
+
+      const doubtBtn = row.querySelector(".doubt-btn");
+      doubtBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleDubbio(persona.prog);
       });
 
-      const checkbox = row.querySelector("input");
+      const checkbox = row.querySelector("input[type='checkbox']");
       checkbox.addEventListener("change", () => toggleVoto(persona.prog));
 
       listDiv.appendChild(row);
@@ -174,7 +348,7 @@ function renderElenco() {
     elencoContainer.innerHTML = `<p style="text-align:center; color:#8f95b2; padding:30px;">Nessun nominativo trovato.</p>`;
   }
 
-  if (query.length >= 2) {
+  if (terminiRicerca.join(" ").length >= 2) {
     const firstMatch = elencoContainer.querySelector(".elettore-row");
     if (firstMatch) {
       firstMatch.classList.add("highlight-match");
@@ -183,23 +357,55 @@ function renderElenco() {
   }
 }
 
+function aggiornaVistaDati() {
+  aggiornaContatore();
+  renderElenco();
+}
+
 function avviaAscoltoTempoReale() {
-  if (listenerAttivo) return;
-  listenerAttivo = true;
+  if (listenerAttivi) return;
+  listenerAttivi = true;
+  inizializzazioneCompletata = false;
+
+  let votiCaricati = false;
+  let dubbiCaricati = false;
+
+  const segnaPronto = () => {
+    if (votiCaricati && dubbiCaricati) {
+      inizializzazioneCompletata = true;
+    }
+  };
 
   votiRef.on("value", (snapshot) => {
     votiSalvati = snapshot.val() || {};
-    aggiornaContatore();
-    renderElenco();
+    votiCaricati = true;
+    segnaPronto();
+    aggiornaVistaDati();
+  });
+
+  dubbiRef.on("value", (snapshot) => {
+    dubbiSalvati = snapshot.val() || {};
+    dubbiCaricati = true;
+    segnaPronto();
+    aggiornaVistaDati();
+  });
+
+  metaRef.on("value", (snapshot) => {
+    aggiornaEtichettaSync(snapshot.val());
   });
 }
 
 function fermaAscoltoTempoReale() {
-  if (!listenerAttivo) return;
+  if (!listenerAttivi) return;
   votiRef.off("value");
-  listenerAttivo = false;
+  dubbiRef.off("value");
+  metaRef.off("value");
+  listenerAttivi = false;
+  inizializzazioneCompletata = false;
   votiSalvati = {};
+  dubbiSalvati = {};
   aggiornaContatore();
+  lastSyncLabel.classList.add("hidden");
   elencoContainer.innerHTML = "";
 }
 
@@ -223,6 +429,8 @@ loginForm.addEventListener("submit", async (e) => {
 });
 
 logoutBtn.addEventListener("click", async () => {
+  fontSizePopover.classList.add("hidden");
+  fontSizeBtn.classList.remove("active");
   fermaAscoltoTempoReale();
   await auth.signOut();
 });
@@ -232,7 +440,7 @@ auth.onAuthStateChanged((user) => {
     loginScreen.classList.add("hidden");
     appMain.classList.remove("hidden");
     logoutBtn.classList.remove("hidden");
-    topSearchBtn.classList.remove("hidden");
+    fontSizeBtn.classList.remove("hidden");
     const nomeUtente = formattaNomeUtenteVisibile(user.email);
     activeUserLabel.textContent = `Utente: ${nomeUtente} • Sincronizzazione live attiva`;
     popolaFiltroVie();
@@ -241,27 +449,32 @@ auth.onAuthStateChanged((user) => {
     fermaAscoltoTempoReale();
     appMain.classList.add("hidden");
     logoutBtn.classList.add("hidden");
-    topSearchBtn.classList.add("hidden");
+    fontSizeBtn.classList.add("hidden");
+    fontSizePopover.classList.add("hidden");
     loginScreen.classList.remove("hidden");
   }
-});
-
-topSearchBtn.addEventListener("click", () => {
-  controlsCard.scrollIntoView({ behavior: "smooth", block: "center" });
-  setTimeout(() => searchInput.focus(), 250);
 });
 
 searchInput.addEventListener("input", renderElenco);
 clearSearchBtn.addEventListener("click", () => {
   searchInput.value = "";
   renderElenco();
+  searchInput.focus();
 });
 viaFilter.addEventListener("change", renderElenco);
-onlyCheckedFilter.addEventListener("change", renderElenco);
+onlyCheckedFilter.addEventListener("change", () => {
+  if (onlyCheckedFilter.checked) onlyDoubtFilter.checked = false;
+  renderElenco();
+});
+onlyDoubtFilter.addEventListener("change", () => {
+  if (onlyDoubtFilter.checked) onlyCheckedFilter.checked = false;
+  renderElenco();
+});
 
 document.getElementById("exportBtn").addEventListener("click", () => {
   if (!auth.currentUser) return;
-  const blob = new Blob([JSON.stringify(votiSalvati, null, 2)], { type: "application/json" });
+  const payload = { voti: votiSalvati, dubbi: dubbiSalvati };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -281,12 +494,19 @@ document.getElementById("importFile").addEventListener("change", (e) => {
   const reader = new FileReader();
   reader.onload = (event) => {
     try {
-      const imported = JSON.parse(event.target.result);
-      const uniti = { ...votiSalvati, ...imported };
-      votiRef.set(uniti);
+      const parsed = JSON.parse(event.target.result);
+      const importVoti = parsed && parsed.voti ? parsed.voti : parsed;
+      const importDubbi = parsed && parsed.dubbi ? parsed.dubbi : {};
+      const unitiVoti = { ...votiSalvati, ...importVoti };
+      const unitiDubbi = { ...dubbiSalvati, ...importDubbi };
+      votiRef.set(unitiVoti);
+      dubbiRef.set(unitiDubbi);
+      registraAggiornamento("importazione JSON");
       alert("Voti importati e sincronizzati con successo!");
     } catch {
       alert("File non valido.");
+    } finally {
+      e.target.value = "";
     }
   };
   reader.readAsText(file);
@@ -314,6 +534,38 @@ closeIosModal.addEventListener("click", () => {
   iosModal.classList.add("hidden");
 });
 
+reloadUpdateBtn.addEventListener("click", () => {
+  if (waitingWorker) {
+    waitingWorker.postMessage({ type: "SKIP_WAITING" });
+  } else {
+    window.location.reload();
+  }
+});
+
+inizializzaScalaTesto();
+
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  navigator.serviceWorker.register("sw.js").then((reg) => {
+    if (reg.waiting) {
+      waitingWorker = reg.waiting;
+      updateBanner.classList.remove("hidden");
+    }
+    reg.addEventListener("updatefound", () => {
+      const nuovoWorker = reg.installing;
+      if (!nuovoWorker) return;
+      nuovoWorker.addEventListener("statechange", () => {
+        if (nuovoWorker.state === "installed" && navigator.serviceWorker.controller) {
+          waitingWorker = nuovoWorker;
+          updateBanner.classList.remove("hidden");
+        }
+      });
+    });
+  }).catch(() => {});
+
+  let ricaricato = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (ricaricato) return;
+    ricaricato = true;
+    window.location.reload();
+  });
 }
