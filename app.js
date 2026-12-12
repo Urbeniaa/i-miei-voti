@@ -80,9 +80,30 @@ const undoToast = document.getElementById("undoToast");
 const undoToastText = document.getElementById("undoToastText");
 const undoActionBtn = document.getElementById("undoActionBtn");
 
+const installBanner = document.getElementById("installBanner");
 const installBtn = document.getElementById("installBtn");
 const iosModal = document.getElementById("iosModal");
 const closeIosModal = document.getElementById("closeIosModal");
+
+function eGiaInstallata() {
+  const standaloneDisplay =
+    window.matchMedia &&
+    (window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: fullscreen)").matches);
+  const iosStandalone = window.navigator.standalone === true;
+  return Boolean(standaloneDisplay || iosStandalone);
+}
+
+function aggiornaStatoBannerInstallazione() {
+  if (!installBanner) return;
+  if (eGiaInstallata()) {
+    installBanner.classList.add("hidden");
+    installBanner.style.display = "none";
+  } else {
+    installBanner.classList.remove("hidden");
+    installBanner.style.display = "";
+  }
+}
 
 function normalizzaTesto(testo) {
   return String(testo || "")
@@ -742,6 +763,15 @@ document.getElementById("importFile").addEventListener("change", (e) => {
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredPrompt = e;
+  aggiornaStatoBannerInstallazione();
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredPrompt = null;
+  if (installBanner) {
+    installBanner.classList.add("hidden");
+    installBanner.style.display = "none";
+  }
 });
 
 installBtn.addEventListener("click", async () => {
@@ -749,7 +779,10 @@ installBtn.addEventListener("click", async () => {
     deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
     if (outcome === "accepted") {
-      document.getElementById("installBanner").style.display = "none";
+      if (installBanner) {
+        installBanner.classList.add("hidden");
+        installBanner.style.display = "none";
+      }
     }
     deferredPrompt = null;
   } else {
@@ -771,6 +804,7 @@ reloadUpdateBtn.addEventListener("click", () => {
 
 impostaMembroDispositivo(ottieniMembroDispositivo());
 inizializzaScalaTesto();
+aggiornaStatoBannerInstallazione();
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").then((reg) => {
