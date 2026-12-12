@@ -14,15 +14,43 @@
 
   <header class="topbar">
     <div class="brand">
-      <div class="brand-icon">📊</div>
+      <div class="brand-icon" aria-hidden="true">
+        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19V13"></path>
+          <path d="M12 19V5"></path>
+          <path d="M20 19v-9"></path>
+        </svg>
+      </div>
       <span>I Miei Voti</span>
     </div>
     <div class="topbar-actions">
-      <button id="topSearchBtn" class="btn-search-top hidden" title="Cerca nominativo">🔍</button>
-      <button id="logoutBtn" class="btn-logout hidden" title="Esci">Esci</button>
+      <button id="fontSizeBtn" class="btn-icon-top hidden" type="button" title="Dimensione testo" aria-label="Dimensione testo">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="10.5" cy="10.5" r="6.5"></circle>
+          <line x1="15.5" y1="15.5" x2="21" y2="21"></line>
+          <line x1="8" y1="10.5" x2="13" y2="10.5"></line>
+          <line x1="10.5" y1="8" x2="10.5" y2="13"></line>
+        </svg>
+      </button>
+      <button id="logoutBtn" class="btn-logout hidden" type="button" title="Esci">Esci</button>
       <span class="badge-role">CANDIDATO</span>
     </div>
   </header>
+
+  <!-- Pannello Dimensione Testo (collegato solo alla lente in alto) -->
+  <div id="fontSizePopover" class="font-popover hidden" role="dialog" aria-label="Regola dimensione testo">
+    <span class="font-popover-label">Testo</span>
+    <button id="fontDecreaseBtn" class="font-step-btn" type="button" title="Riduci testo">A-</button>
+    <span id="fontScaleValue" class="font-scale-value">100%</span>
+    <button id="fontIncreaseBtn" class="font-step-btn" type="button" title="Ingrandisci testo">A+</button>
+    <button id="fontResetBtn" class="font-reset-btn" type="button" title="Ripristina 100%">Reset</button>
+  </div>
+
+  <!-- Banner avviso nuova versione PWA -->
+  <div id="updateBanner" class="update-banner hidden" role="status">
+    <span>Nuova versione disponibile</span>
+    <button id="reloadUpdateBtn" class="update-reload-btn" type="button">Ricarica</button>
+  </div>
 
   <!-- Schermata di Login -->
   <section id="loginScreen" class="login-wrapper">
@@ -48,9 +76,10 @@
       <h1>Elenco Elettori</h1>
       <p class="subtitle">1.253 elettori totali • 63 vie e contrade</p>
       <p id="activeUserLabel" class="active-user-label"></p>
+      <p id="lastSyncLabel" class="last-sync-label hidden"></p>
     </div>
 
-    <!-- Tabella Grande Voti Validi -->
+    <!-- Tabella Grande Voti Validi + In Dubbio -->
     <section class="stats-grid">
       <div class="stat-card validi-card">
         <div class="stat-top-bar green-bar"></div>
@@ -59,7 +88,7 @@
           <span class="stat-label">VOTI VALIDI</span>
         </div>
         <div class="stat-extra">
-          <span id="percentualeVoti">0%</span> degli elettori
+          <span><strong id="percentualeVoti">0%</strong> degli elettori • <strong id="dubbiCount">0</strong> in dubbio</span>
         </div>
       </div>
     </section>
@@ -67,24 +96,52 @@
     <!-- Ricerca, Filtro Via e Backup -->
     <section id="controlsCard" class="controls-card">
       <div class="search-row">
-        <span class="search-prefix">🔍</span>
+        <span class="search-prefix" aria-hidden="true">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="10.5" cy="10.5" r="6.5"></circle>
+            <line x1="15.5" y1="15.5" x2="21" y2="21"></line>
+          </svg>
+        </span>
         <input type="text" id="searchInput" placeholder="Cerca nome, cognome, via o civico..." autocomplete="off" />
-        <button id="clearSearch" class="btn-icon" title="Cancella ricerca">✕</button>
+        <button id="clearSearch" class="btn-icon" type="button" title="Cancella ricerca" aria-label="Cancella ricerca">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
 
       <div class="filter-row">
         <select id="viaFilter">
-          <option value="TUTTE">📍 Tutte le vie / contrade</option>
+          <option value="TUTTE">Tutte le vie / contrade</option>
         </select>
         <label class="toggle-only-checked">
           <input type="checkbox" id="onlyCheckedFilter" />
           <span>Solo spuntati</span>
         </label>
+        <label class="toggle-only-doubt">
+          <input type="checkbox" id="onlyDoubtFilter" />
+          <span>Solo in dubbio</span>
+        </label>
       </div>
 
       <div class="backup-row">
-        <button id="exportBtn" class="btn-secondary">📤 Esporta voti</button>
-        <button id="importBtn" class="btn-secondary">📥 Importa voti</button>
+        <button id="exportBtn" class="btn-secondary" type="button">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 15V3"></path>
+            <path d="M7 8l5-5 5 5"></path>
+            <path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path>
+          </svg>
+          <span>Esporta voti</span>
+        </button>
+        <button id="importBtn" class="btn-secondary" type="button">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12"></path>
+            <path d="M7 10l5 5 5-5"></path>
+            <path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path>
+          </svg>
+          <span>Importa voti</span>
+        </button>
         <input type="file" id="importFile" accept=".json" style="display:none" />
       </div>
     </section>
@@ -93,13 +150,24 @@
     <section id="elencoContainer" class="elenco-container"></section>
   </main>
 
+  <!-- Toast Annulla Rimozione Spunta -->
+  <div id="undoToast" class="undo-toast hidden" role="status">
+    <span id="undoToastText">Spunta rimossa</span>
+    <button id="undoActionBtn" class="undo-btn" type="button">Annulla</button>
+  </div>
+
   <!-- Banner Installa App -->
   <div id="installBanner" class="install-banner">
     <div class="install-text">
-      <span class="phone-emoji">📱</span>
+      <span class="phone-emoji" aria-hidden="true">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="6" y="2" width="12" height="20" rx="2.5"></rect>
+          <line x1="11" y1="18" x2="13" y2="18"></line>
+        </svg>
+      </span>
       <span>Installa l'app sul tuo telefono!</span>
     </div>
-    <button id="installBtn" class="install-btn">Installa</button>
+    <button id="installBtn" class="install-btn" type="button">Installa</button>
   </div>
 
   <!-- Guida iPhone -->
@@ -108,7 +176,7 @@
       <h3>Installa su iPhone / iPad</h3>
       <p>1. Tocca l'icona <strong>Condividi</strong> (quadrato con freccia in su) in basso in Safari.</p>
       <p>2. Scorri e tocca <strong>"Aggiungi alla schermata Home"</strong>.</p>
-      <button id="closeIosModal" class="install-btn" style="width:100%; margin-top:12px;">Ho capito</button>
+      <button id="closeIosModal" class="install-btn" type="button" style="width:100%; margin-top:12px;">Ho capito</button>
     </div>
   </div>
 
