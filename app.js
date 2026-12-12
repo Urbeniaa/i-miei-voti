@@ -32,6 +32,7 @@ let ultimoUndo = null;
 let undoTimer = null;
 let deferredPrompt = null;
 let waitingWorker = null;
+let swRegistration = null;
 let modalitaModificaStorico = false;
 
 const loginScreen = document.getElementById("loginScreen");
@@ -55,6 +56,7 @@ const lastSyncLabel = document.getElementById("lastSyncLabel");
 const deviceMemberSelect = document.getElementById("deviceMemberSelect");
 const logoutBtn = document.getElementById("logoutBtn");
 
+const reloadPageBtn = document.getElementById("reloadPageBtn");
 const fontSizeBtn = document.getElementById("fontSizeBtn");
 const fontSizePopover = document.getElementById("fontSizePopover");
 const fontDecreaseBtn = document.getElementById("fontDecreaseBtn");
@@ -187,6 +189,20 @@ toggleEditHistoryBtn.addEventListener("click", () => {
   modalitaModificaStorico = !modalitaModificaStorico;
   aggiornaBottoneModificaStorico();
   renderStorico();
+});
+
+/* --- Ricarica rapida pagina --- */
+reloadPageBtn.addEventListener("click", async () => {
+  reloadPageBtn.classList.add("active");
+  try {
+    if (swRegistration && typeof swRegistration.update === "function") {
+      await swRegistration.update();
+    }
+  } catch {}
+  if (waitingWorker) {
+    waitingWorker.postMessage({ type: "SKIP_WAITING" });
+  }
+  window.location.reload();
 });
 
 /* --- Dimensione testo globale --- */
@@ -710,6 +726,7 @@ auth.onAuthStateChanged((user) => {
   if (user) {
     loginScreen.classList.add("hidden");
     appMain.classList.remove("hidden");
+    reloadPageBtn.classList.remove("hidden");
     logoutBtn.classList.remove("hidden");
     fontSizeBtn.classList.remove("hidden");
     historyNavBtn.classList.remove("hidden");
@@ -723,6 +740,7 @@ auth.onAuthStateChanged((user) => {
     fermaAscoltoTempoReale();
     apriVistaElenco();
     appMain.classList.add("hidden");
+    reloadPageBtn.classList.add("hidden");
     logoutBtn.classList.add("hidden");
     fontSizeBtn.classList.add("hidden");
     fontSizePopover.classList.add("hidden");
@@ -837,6 +855,7 @@ aggiornaStatoBannerInstallazione();
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").then((reg) => {
+    swRegistration = reg;
     if (reg.waiting) {
       waitingWorker = reg.waiting;
       updateBanner.classList.remove("hidden");
