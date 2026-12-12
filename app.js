@@ -10,6 +10,8 @@ const firebaseConfig = {
 
 const SUFFISSO_UTENTE = "@voti.local";
 const FONT_SCALE_KEY = "i_miei_voti_font_scale";
+const DEVICE_MEMBER_KEY = "i_miei_voti_device_member";
+const MEMBRI_CONSENTITI = ["Tu", "Mamma", "Papà", "Zio"];
 
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
@@ -49,6 +51,7 @@ const historyListContainer = document.getElementById("historyListContainer");
 
 const activeUserLabel = document.getElementById("activeUserLabel");
 const lastSyncLabel = document.getElementById("lastSyncLabel");
+const deviceMemberSelect = document.getElementById("deviceMemberSelect");
 const logoutBtn = document.getElementById("logoutBtn");
 
 const fontSizeBtn = document.getElementById("fontSizeBtn");
@@ -100,6 +103,28 @@ function formattaNomeUtenteVisibile(emailUtente) {
     ? emailUtente.slice(0, -SUFFISSO_UTENTE.length)
     : emailUtente;
 }
+
+/* --- Membro attivo su questo telefono --- */
+function ottieniMembroDispositivo() {
+  const salvato = localStorage.getItem(DEVICE_MEMBER_KEY);
+  return MEMBRI_CONSENTITI.includes(salvato) ? salvato : "Tu";
+}
+
+function impostaMembroDispositivo(membro) {
+  const scelto = MEMBRI_CONSENTITI.includes(membro) ? membro : "Tu";
+  localStorage.setItem(DEVICE_MEMBER_KEY, scelto);
+  deviceMemberSelect.value = scelto;
+}
+
+function nomeOperatoreCorrente() {
+  const membro = ottieniMembroDispositivo();
+  if (membro && membro !== "Tu") return membro;
+  return auth.currentUser ? formattaNomeUtenteVisibile(auth.currentUser.email) : "Tu";
+}
+
+deviceMemberSelect.addEventListener("change", (e) => {
+  impostaMembroDispositivo(e.target.value);
+});
 
 /* --- Navigazione Elenco / Storico --- */
 function apriVistaStorico() {
@@ -190,7 +215,7 @@ document.addEventListener("click", (e) => {
 /* --- Tracciamento ultima modifica --- */
 function registraAggiornamento(dettaglio) {
   if (!auth.currentUser) return;
-  const utente = formattaNomeUtenteVisibile(auth.currentUser.email);
+  const utente = nomeOperatoreCorrente();
   const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
   metaRef.set({
     utente,
@@ -227,7 +252,7 @@ function aggiungiVoceStorico(progId, tipo) {
   const info = trovaPersonaConVia(idStr);
   const nome = info ? info.persona.nome : `#${idStr}`;
   const via = info ? info.via : "";
-  const utente = formattaNomeUtenteVisibile(auth.currentUser.email);
+  const utente = nomeOperatoreCorrente();
   const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
   const nuovoRef = storicoRef.push();
   const voce = {
@@ -634,6 +659,7 @@ auth.onAuthStateChanged((user) => {
     fontSizeBtn.classList.remove("hidden");
     historyNavBtn.classList.remove("hidden");
     brandStatic.classList.add("hidden");
+    impostaMembroDispositivo(ottieniMembroDispositivo());
     const nomeUtente = formattaNomeUtenteVisibile(user.email);
     activeUserLabel.textContent = `Utente: ${nomeUtente} • Sincronizzazione live attiva`;
     popolaFiltroVie();
@@ -738,6 +764,7 @@ reloadUpdateBtn.addEventListener("click", () => {
   }
 });
 
+impostaMembroDispositivo(ottieniMembroDispositivo());
 inizializzaScalaTesto();
 
 if ("serviceWorker" in navigator) {
