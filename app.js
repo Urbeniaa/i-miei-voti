@@ -1,6 +1,38 @@
-const STORAGE_KEY = "elezioni_voti_spuntati_v1";
-let votiSalvati = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+const firebaseConfig = {
+  apiKey: "AIzaSyBKXsh5sR-rQygU1DL1uVhNOkffTGM_TpM",
+  authDomain: "i-miei-voti.firebaseapp.com",
+  databaseURL: "https://i-miei-voti-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "i-miei-voti",
+  storageBucket: "i-miei-voti.firebasestorage.app",
+  messagingSenderId: "998747726033",
+  appId: "1:998747726033:web:badbfa41c141c85d7f65f0"
+};
+
+// Suffisso fisso aggiunto automaticamente a qualsiasi nome utente inserito senza "@"
+const SUFFISSO_UTENTE = "@voti.local";
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+const votiRef = db.ref("voti");
+
+let votiSalvati = {};
+let filtroViePopolato = false;
+let listenerAttivo = false;
 let deferredPrompt = null;
+
+const loginScreen = document.getElementById("loginScreen");
+const loginForm = document.getElementById("loginForm");
+const loginUsername = document.getElementById("loginUsername");
+const loginPassword = document.getElementById("loginPassword");
+const loginSubmitBtn = document.getElementById("loginSubmitBtn");
+const loginError = document.getElementById("loginError");
+
+const appMain = document.getElementById("appMain");
+const activeUserLabel = document.getElementById("activeUserLabel");
+const logoutBtn = document.getElementById("logoutBtn");
+const topSearchBtn = document.getElementById("topSearchBtn");
+const controlsCard = document.getElementById("controlsCard");
 
 const validiCountEl = document.getElementById("validiCount");
 const percentualeVotiEl = document.getElementById("percentualeVoti");
@@ -12,24 +44,33 @@ const elencoContainer = document.getElementById("elencoContainer");
 const installBtn = document.getElementById("installBtn");
 const iosModal = document.getElementById("iosModal");
 const closeIosModal = document.getElementById("closeIosModal");
-const topSearchBtn = document.getElementById("topSearchBtn");
-const controlsCard = document.getElementById("controlsCard");
 
-function init() {
-  popolaFiltroVie();
-  aggiornaContatore();
-  renderElenco();
-  registraServiceWorker();
+function normalizzaIdentificativo(valore) {
+  const pulito = valore
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  if (!pulito) return "";
+  return pulito.includes("@") ? pulito : `${pulito}${SUFFISSO_UTENTE}`;
+}
+
+function formattaNomeUtenteVisibile(emailUtente) {
+  if (!emailUtente) return "";
+  return emailUtente.endsWith(SUFFISSO_UTENTE)
+    ? emailUtente.slice(0, -SUFFISSO_UTENTE.length)
+    : emailUtente;
 }
 
 function popolaFiltroVie() {
-  if (typeof ELETTORI_DATA === "undefined") return;
+  if (filtroViePopolato || typeof ELETTORI_DATA === "undefined") return;
   ELETTORI_DATA.forEach((gruppo) => {
     const opt = document.createElement("option");
     opt.value = gruppo.via;
     opt.textContent = `${gruppo.via} (${gruppo.persone.length})`;
     viaFilter.appendChild(opt);
   });
+  filtroViePopolato = true;
 }
 
 function aggiornaContatore() {
@@ -40,17 +81,17 @@ function aggiornaContatore() {
 }
 
 function toggleVoto(progId) {
-  if (votiSalvati[progId]) {
-    delete votiSalvati[progId];
-  } else {
-    votiSalvati[progId] = true;
-  }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(votiSalvati));
-  aggiornaContatore();
-  renderElenco();
+  if (!auth.currentUser) return;
+  const nuovoStato = !votiSalvati[progId] ? true : null;
+  votiRef.child(String(progId)).set(nuovoStato);
 }
 
 function renderElenco() {
+  if (!auth.currentUser) {
+    elencoContainer.innerHTML = "";
+    return;
+  }
+
   if (typeof ELETTORI_DATA === "undefined") {
     elencoContainer.innerHTML = "<p style='color:#f87171'>In attesa del file dati.js...</p>";
     return;
@@ -142,6 +183,69 @@ function renderElenco() {
   }
 }
 
+function avviaAscoltoTempoReale() {
+  if (listenerAttivo) return;
+  listenerAttivo = true;
+
+  votiRef.on("value", (snapshot) => {
+    votiSalvati = snapshot.val() || {};
+    aggiornaContatore();
+    renderElenco();
+  });
+}
+
+function fermaAscoltoTempoReale() {
+  if (!listenerAttivo) return;
+  votiRef.off("value");
+  listenerAttivo = false;
+  votiSalvati = {};
+  aggiornaContatore();
+  elencoContainer.innerHTML = "";
+}
+
+loginForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  loginError.classList.add("hidden");
+  loginSubmitBtn.disabled = true;
+  loginSubmitBtn.textContent = "Accesso in corso...";
+
+  const identificativo = normalizzaIdentificativo(loginUsername.value);
+
+  try {
+    await auth.signInWithEmailAndPassword(identificativo, loginPassword.value);
+  } catch (err) {
+    loginError.textContent = "Nome utente o password non validi.";
+    loginError.classList.remove("hidden");
+  } finally {
+    loginSubmitBtn.disabled = false;
+    loginSubmitBtn.textContent = "Accedi";
+  }
+});
+
+logoutBtn.addEventListener("click", async () => {
+  fermaAscoltoTempoReale();
+  await auth.signOut();
+});
+
+auth.onAuthStateChanged((user) => {
+  if (user) {
+    loginScreen.classList.add("hidden");
+    appMain.classList.remove("hidden");
+    logoutBtn.classList.remove("hidden");
+    topSearchBtn.classList.remove("hidden");
+    const nomeUtente = formattaNomeUtenteVisibile(user.email);
+    activeUserLabel.textContent = `Utente: ${nomeUtente} • Sincronizzazione live attiva`;
+    popolaFiltroVie();
+    avviaAscoltoTempoReale();
+  } else {
+    fermaAscoltoTempoReale();
+    appMain.classList.add("hidden");
+    logoutBtn.classList.add("hidden");
+    topSearchBtn.classList.add("hidden");
+    loginScreen.classList.remove("hidden");
+  }
+});
+
 topSearchBtn.addEventListener("click", () => {
   controlsCard.scrollIntoView({ behavior: "smooth", block: "center" });
   setTimeout(() => searchInput.focus(), 250);
@@ -156,6 +260,7 @@ viaFilter.addEventListener("change", renderElenco);
 onlyCheckedFilter.addEventListener("change", renderElenco);
 
 document.getElementById("exportBtn").addEventListener("click", () => {
+  if (!auth.currentUser) return;
   const blob = new Blob([JSON.stringify(votiSalvati, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -166,21 +271,20 @@ document.getElementById("exportBtn").addEventListener("click", () => {
 });
 
 document.getElementById("importBtn").addEventListener("click", () => {
+  if (!auth.currentUser) return;
   document.getElementById("importFile").click();
 });
 
 document.getElementById("importFile").addEventListener("change", (e) => {
   const file = e.target.files[0];
-  if (!file) return;
+  if (!file || !auth.currentUser) return;
   const reader = new FileReader();
   reader.onload = (event) => {
     try {
       const imported = JSON.parse(event.target.result);
-      votiSalvati = { ...votiSalvati, ...imported };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(votiSalvati));
-      aggiornaContatore();
-      renderElenco();
-      alert("Voti importati e uniti con successo!");
+      const uniti = { ...votiSalvati, ...imported };
+      votiRef.set(uniti);
+      alert("Voti importati e sincronizzati con successo!");
     } catch {
       alert("File non valido.");
     }
@@ -210,10 +314,6 @@ closeIosModal.addEventListener("click", () => {
   iosModal.classList.add("hidden");
 });
 
-function registraServiceWorker() {
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
-  }
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
 }
-
-init();
