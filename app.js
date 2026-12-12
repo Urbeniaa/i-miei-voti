@@ -223,33 +223,43 @@ function trovaPersonaConVia(progId) {
 
 function aggiungiVoceStorico(progId, tipo) {
   if (!auth.currentUser) return;
-  const info = trovaPersonaConVia(progId);
-  const nome = info ? info.persona.nome : `#${progId}`;
+  const idStr = String(progId);
+  const info = trovaPersonaConVia(idStr);
+  const nome = info ? info.persona.nome : `#${idStr}`;
   const via = info ? info.via : "";
   const utente = formattaNomeUtenteVisibile(auth.currentUser.email);
   const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
-
-  storicoRef.push({
-    progId: String(progId),
+  const nuovoRef = storicoRef.push();
+  const voce = {
+    progId: idStr,
     nome,
     via,
     tipo,
     utente,
     ora,
     timestamp: Date.now()
-  }).catch(() => {});
+  };
+
+  if (nuovoRef.key) {
+    storicoSelezioni[nuovoRef.key] = voce;
+  }
+  nuovoRef.set(voce).catch(() => {});
 }
 
 function rimuoviVoceStorico(entryId, entry) {
   if (!auth.currentUser || !entry) return;
   const idStr = String(entry.progId);
   if (entry.tipo === "sicuro") {
+    delete votiSalvati[idStr];
     votiRef.child(idStr).set(null);
   } else if (entry.tipo === "dubbio") {
+    delete dubbiSalvati[idStr];
     dubbiRef.child(idStr).set(null);
   }
+  delete storicoSelezioni[String(entryId)];
   storicoRef.child(String(entryId)).set(null);
   registraAggiornamento(`rimosso da storico: ${entry.nome}`);
+  aggiornaVistaDati();
 }
 
 function renderStorico() {
@@ -320,14 +330,21 @@ function mostraUndo(progId, nomePersona, statoPrecedente) {
 undoActionBtn.addEventListener("click", () => {
   if (!ultimoUndo || !auth.currentUser) return;
   const { progId, statoPrecedente } = ultimoUndo;
+  const idStr = String(progId);
   clearTimeout(undoTimer);
   undoToast.classList.add("hidden");
   ultimoUndo = null;
-  votiRef.child(String(progId)).set(statoPrecedente ? true : null);
+
   if (statoPrecedente) {
-    aggiungiVoceStorico(progId, "sicuro");
+    votiSalvati[idStr] = true;
+    votiRef.child(idStr).set(true);
+    aggiungiVoceStorico(idStr, "sicuro");
+  } else {
+    delete votiSalvati[idStr];
+    votiRef.child(idStr).set(null);
   }
   registraAggiornamento("spunta ripristinata");
+  aggiornaVistaDati();
 });
 
 function toggleVoto(progId) {
@@ -336,17 +353,21 @@ function toggleVoto(progId) {
   const eraValido = !!votiSalvati[idStr];
   const nuovoStato = !eraValido ? true : null;
 
-  votiRef.child(idStr).set(nuovoStato);
   if (nuovoStato === true) {
-    if (dubbiSalvati[idStr]) {
-      dubbiRef.child(idStr).set(null);
-    }
+    votiSalvati[idStr] = true;
+    delete dubbiSalvati[idStr];
+    votiRef.child(idStr).set(true);
+    dubbiRef.child(idStr).set(null);
     aggiungiVoceStorico(idStr, "sicuro");
+  } else {
+    delete votiSalvati[idStr];
+    votiRef.child(idStr).set(null);
   }
 
   const info = trovaPersonaConVia(idStr);
   const nome = info ? info.persona.nome : `#${idStr}`;
   registraAggiornamento(nuovoStato ? `voto: ${nome}` : `rimosso: ${nome}`);
+  aggiornaVistaDati();
 
   if (eraValido) {
     mostraUndo(idStr, nome, true);
@@ -359,17 +380,21 @@ function toggleDubbio(progId) {
   const eraInDubbio = !!dubbiSalvati[idStr];
   const nuovoDubbio = !eraInDubbio ? true : null;
 
-  dubbiRef.child(idStr).set(nuovoDubbio);
   if (nuovoDubbio === true) {
-    if (votiSalvati[idStr]) {
-      votiRef.child(idStr).set(null);
-    }
+    dubbiSalvati[idStr] = true;
+    delete votiSalvati[idStr];
+    dubbiRef.child(idStr).set(true);
+    votiRef.child(idStr).set(null);
     aggiungiVoceStorico(idStr, "dubbio");
+  } else {
+    delete dubbiSalvati[idStr];
+    dubbiRef.child(idStr).set(null);
   }
 
   const info = trovaPersonaConVia(idStr);
   const nome = info ? info.persona.nome : `#${idStr}`;
   registraAggiornamento(nuovoDubbio ? `in dubbio: ${nome}` : `dubbio tolto: ${nome}`);
+  aggiornaVistaDati();
 }
 
 function popolaFiltroVie() {
@@ -417,8 +442,9 @@ function renderElenco() {
     if (viaSelezionata !== "TUTTE" && gruppo.via !== viaSelezionata) return;
 
     const personeFiltrate = gruppo.persone.filter((p) => {
-      const isChecked = !!votiSalvati[p.prog];
-      const isDoubt = !!dubbiSalvati[p.prog];
+      const idStr = String(p.prog);
+      const isChecked = !!votiSalvati[idStr];
+      const isDoubt = !!dubbiSalvati[idStr];
 
       if (soloSpuntati && !isChecked) return false;
       if (soloInDubbio && !isDoubt) return false;
@@ -434,7 +460,7 @@ function renderElenco() {
     if (personeFiltrate.length === 0) return;
     risultatiTrovati += personeFiltrate.length;
 
-    const votiNellaVia = gruppo.persone.filter((p) => votiSalvati[p.prog]).length;
+    const votiNellaVia = gruppo.persone.filter((p) => votiSalvati[String(p.prog)]).length;
 
     const viaCard = document.createElement("div");
     viaCard.className = "via-group";
@@ -454,8 +480,9 @@ function renderElenco() {
     });
 
     personeFiltrate.forEach((persona) => {
-      const isChecked = !!votiSalvati[persona.prog];
-      const isDoubt = !!dubbiSalvati[persona.prog];
+      const idStr = String(persona.prog);
+      const isChecked = !!votiSalvati[idStr];
+      const isDoubt = !!dubbiSalvati[idStr];
 
       const row = document.createElement("div");
       row.className = `elettore-row ${isChecked ? "checked" : ""} ${isDoubt ? "doubt" : ""}`;
@@ -479,16 +506,16 @@ function renderElenco() {
       `;
 
       const infoEl = row.querySelector(".elettore-info");
-      infoEl.addEventListener("click", () => toggleVoto(persona.prog));
+      infoEl.addEventListener("click", () => toggleVoto(idStr));
 
       const doubtBtn = row.querySelector(".doubt-btn");
       doubtBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        toggleDubbio(persona.prog);
+        toggleDubbio(idStr);
       });
 
       const checkbox = row.querySelector("input[type='checkbox']");
-      checkbox.addEventListener("change", () => toggleVoto(persona.prog));
+      checkbox.addEventListener("change", () => toggleVoto(idStr));
 
       listDiv.appendChild(row);
     });
