@@ -313,17 +313,21 @@ function renderStorico() {
     const isSicuro = item.tipo === "sicuro";
     const etichettaStato = isSicuro ? "Voto sicuro" : "In dubbio";
     const classeTag = isSicuro ? "sicuro" : "dubbio";
-    const dettaglioVia = item.via ? ` • ${item.via}` : "";
-    const dettaglioUtente = item.utente ? `Salvato da ${item.utente}` : "Salvato";
-    const dettaglioOra = item.ora ? ` • ${item.ora}` : "";
+    const autoreTesto = item.utente ? `Salvato da ${item.utente}` : "Salvato";
+
+    const partiSotto = [];
+    if (item.ora) partiSotto.push(item.ora);
+    if (item.via) partiSotto.push(item.via);
+    const dettaglioSotto = partiSotto.join(" • ");
 
     row.innerHTML = `
       <div class="history-item-main">
         <div class="history-item-top">
           <span class="history-person-name">${item.nome}</span>
           <span class="history-tag ${classeTag}">${etichettaStato}</span>
+          <span class="history-author-tag">${autoreTesto}</span>
         </div>
-        <span class="history-meta">${dettaglioUtente}${dettaglioOra}${dettaglioVia}</span>
+        ${dettaglioSotto ? `<span class="history-meta">${dettaglioSotto}</span>` : ""}
       </div>
     `;
 
