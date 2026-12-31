@@ -31,6 +31,7 @@ let filtroViePopolato = false;
 let listenerAttivi = false;
 let ultimoUndo = null;
 let undoTimer = null;
+let renderTimer = null;
 let deferredPrompt = null;
 let waitingWorker = null;
 let swRegistration = null;
@@ -287,7 +288,7 @@ function registraAggiornamento(dettaglio) {
   if (!auth.currentUser) return;
   const utente = nomeOperatoreCorrente();
   const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
-  metaRef.set({ utente, ora, dettaglio: dettaglio || "" }).catch(() => {});
+  metaRef.set({ utente, ora, dettaglio: dettaglio || "" }).catch((err) => console.error("Errore metaRef:", err));
 }
 
 function aggiornaEtichettaSync(meta) {
@@ -319,7 +320,7 @@ function rimuoviVociPrecedentiPersona(idStr) {
     }
   });
   if (Object.keys(aggiornamenti).length > 0) {
-    storicoRef.update(aggiornamenti).catch(() => {});
+    storicoRef.update(aggiornamenti).catch((err) => console.error("Errore storico update:", err));
   }
 }
 
@@ -336,7 +337,7 @@ function aggiungiVoceStorico(progId, tipo) {
   const nuovoRef = storicoRef.push();
   const voce = { progId: idStr, nome, via, tipo, utente, ora, timestamp: Date.now() };
   if (nuovoRef.key) storicoSelezioni[nuovoRef.key] = voce;
-  nuovoRef.set(voce).catch(() => {});
+  nuovoRef.set(voce).catch((err) => console.error("Errore storico push:", err));
 }
 
 function rimuoviVoceStorico(entryId, entry) {
@@ -356,7 +357,7 @@ function rimuoviVoceStorico(entryId, entry) {
   delete storicoSelezioni[String(entryId)];
   storicoRef.child(String(entryId)).set(null);
   registraAggiornamento(`rimosso da storico: ${entry.nome}`);
-  aggiornaVistaDati();
+  pianificaAggiornamentoVista();
 }
 
 function renderStorico() {
@@ -468,7 +469,7 @@ undoActionBtn.addEventListener("click", () => {
     aggiungiVoceStorico(idStr, "sicuro");
   }
   registraAggiornamento("spunta ripristinata");
-  aggiornaVistaDati();
+  pianificaAggiornamentoVista();
 });
 
 function toggleVoto(progId) {
@@ -498,7 +499,7 @@ function toggleVoto(progId) {
     }
 
     registraAggiornamento(!eraValido ? `voto: ${nome}` : `rimosso: ${nome}`);
-    aggiornaVistaDati();
+    pianificaAggiornamentoVista();
     if (eraValido) mostraUndo(idStr, nome, true);
   });
 }
@@ -530,7 +531,7 @@ function toggleRicontattare(progId) {
     }
 
     registraAggiornamento(!eraDaRicontattare ? `da ricontattare: ${nome}` : `ricontattare tolto: ${nome}`);
-    aggiornaVistaDati();
+    pianificaAggiornamentoVista();
   });
 }
 
@@ -561,7 +562,7 @@ function toggleDubbio(progId) {
     }
 
     registraAggiornamento(!eraInDubbio ? `in dubbio: ${nome}` : `dubbio tolto: ${nome}`);
-    aggiornaVistaDati();
+    pianificaAggiornamentoVista();
   });
 }
 
@@ -581,7 +582,7 @@ function aggiornaContatore() {
   const totaleRicontattare = Object.values(ricontattareSalvati).filter(Boolean).length;
   const totaleDubbi = Object.values(dubbiSalvati).filter(Boolean).length;
   validiCountEl.textContent = totaleVoti;
-  ricontattareCountEl.textContent = totaleRicontattare;
+  if (ricontattareCountEl) ricontattareCountEl.textContent = totaleRicontattare;
   dubbiCountEl.textContent = totaleDubbi;
   const perc = ((totaleVoti / 1253) * 100).toFixed(1);
   percentualeVotiEl.textContent = `${perc}%`;
@@ -603,7 +604,7 @@ function renderElenco() {
     .filter(Boolean);
   const viaSelezionata = viaFilter.value;
   const soloSpuntati = onlyCheckedFilter.checked;
-  const soloRicontattare = onlyCallbackFilter.checked;
+  const soloRicontattare = onlyCallbackFilter ? onlyCallbackFilter.checked : false;
   const soloInDubbio = onlyDoubtFilter.checked;
 
   elencoContainer.innerHTML = "";
@@ -712,18 +713,44 @@ function aggiornaVistaDati() {
   renderStorico();
 }
 
+function pianificaAggiornamentoVista() {
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(aggiornaVistaDati, 40);
+}
+
 function avviaAscoltoTempoReale() {
   if (listenerAttivi) return;
   listenerAttivi = true;
-  votiRef.on("value", (s) => { votiSalvati = s.val() || {}; aggiornaVistaDati(); });
-  ricontattareRef.on("value", (s) => { ricontattareSalvati = s.val() || {}; aggiornaVistaDati(); });
-  dubbiRef.on("value", (s) => { dubbiSalvati = s.val() || {}; aggiornaVistaDati(); });
-  storicoRef.on("value", (s) => { storicoSelezioni = s.val() || {}; renderStorico(); });
-  metaRef.on("value", (s) => aggiornaEtichettaSync(s.val()));
+  votiRef.on(
+    "value",
+    (s) => { votiSalvati = s.val() || {}; pianificaAggiornamentoVista(); },
+    (err) => console.error("Errore votiRef:", err)
+  );
+  ricontattareRef.on(
+    "value",
+    (s) => { ricontattareSalvati = s.val() || {}; pianificaAggiornamentoVista(); },
+    (err) => console.error("Errore ricontattareRef:", err)
+  );
+  dubbiRef.on(
+    "value",
+    (s) => { dubbiSalvati = s.val() || {}; pianificaAggiornamentoVista(); },
+    (err) => console.error("Errore dubbiRef:", err)
+  );
+  storicoRef.on(
+    "value",
+    (s) => { storicoSelezioni = s.val() || {}; renderStorico(); },
+    (err) => console.error("Errore storicoRef:", err)
+  );
+  metaRef.on(
+    "value",
+    (s) => aggiornaEtichettaSync(s.val()),
+    (err) => console.error("Errore metaRef:", err)
+  );
 }
 
 function fermaAscoltoTempoReale() {
   if (!listenerAttivi) return;
+  clearTimeout(renderTimer);
   votiRef.off("value");
   ricontattareRef.off("value");
   dubbiRef.off("value");
@@ -799,22 +826,24 @@ viaFilter.addEventListener("change", renderElenco);
 
 onlyCheckedFilter.addEventListener("change", () => {
   if (onlyCheckedFilter.checked) {
-    onlyCallbackFilter.checked = false;
+    if (onlyCallbackFilter) onlyCallbackFilter.checked = false;
     onlyDoubtFilter.checked = false;
   }
   renderElenco();
 });
-onlyCallbackFilter.addEventListener("change", () => {
-  if (onlyCallbackFilter.checked) {
-    onlyCheckedFilter.checked = false;
-    onlyDoubtFilter.checked = false;
-  }
-  renderElenco();
-});
+if (onlyCallbackFilter) {
+  onlyCallbackFilter.addEventListener("change", () => {
+    if (onlyCallbackFilter.checked) {
+      onlyCheckedFilter.checked = false;
+      onlyDoubtFilter.checked = false;
+    }
+    renderElenco();
+  });
+}
 onlyDoubtFilter.addEventListener("change", () => {
   if (onlyDoubtFilter.checked) {
     onlyCheckedFilter.checked = false;
-    onlyCallbackFilter.checked = false;
+    if (onlyCallbackFilter) onlyCallbackFilter.checked = false;
   }
   renderElenco();
 });
