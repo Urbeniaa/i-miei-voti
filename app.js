@@ -11,7 +11,7 @@ const firebaseConfig = {
 const SUFFISSO_UTENTE = "@voti.local";
 const FONT_SCALE_KEY = "i_miei_voti_font_scale";
 const DEVICE_MEMBER_KEY = "i_miei_voti_device_member";
-const MEMBRI_CONSENTITI = ["Mattia", "Mamma", "Papà"];
+const MEMBRI_CONSENTITI = ["Mattia", "Mamma", "Papà", "Zio"];
 const MEMBRO_PREDEFINITO = MEMBRI_CONSENTITI[0];
 
 firebase.initializeApp(firebaseConfig);
@@ -36,6 +36,7 @@ let waitingWorker = null;
 let swRegistration = null;
 let modalitaModificaStorico = false;
 let ultimaInterazioneUtente = 0;
+let azioneDaConfermare = null;
 
 const loginScreen = document.getElementById("loginScreen");
 const loginForm = document.getElementById("loginForm");
@@ -83,6 +84,12 @@ const onlyCallbackFilter = document.getElementById("onlyCallbackFilter");
 const onlyDoubtFilter = document.getElementById("onlyDoubtFilter");
 const elencoContainer = document.getElementById("elencoContainer");
 
+const confirmModal = document.getElementById("confirmModal");
+const confirmModalTitle = document.getElementById("confirmModalTitle");
+const confirmModalMessage = document.getElementById("confirmModalMessage");
+const confirmCancelBtn = document.getElementById("confirmCancelBtn");
+const confirmOkBtn = document.getElementById("confirmOkBtn");
+
 const undoToast = document.getElementById("undoToast");
 const undoToastText = document.getElementById("undoToastText");
 const undoActionBtn = document.getElementById("undoActionBtn");
@@ -91,6 +98,25 @@ const installBanner = document.getElementById("installBanner");
 const installBtn = document.getElementById("installBtn");
 const iosModal = document.getElementById("iosModal");
 const closeIosModal = document.getElementById("closeIosModal");
+
+function chiediConferma(titolo, messaggio, onConfirm) {
+  confirmModalTitle.textContent = titolo;
+  confirmModalMessage.textContent = messaggio;
+  azioneDaConfermare = onConfirm;
+  confirmModal.classList.remove("hidden");
+}
+
+confirmCancelBtn.addEventListener("click", () => {
+  confirmModal.classList.add("hidden");
+  azioneDaConfermare = null;
+});
+
+confirmOkBtn.addEventListener("click", () => {
+  const fn = azioneDaConfermare;
+  confirmModal.classList.add("hidden");
+  azioneDaConfermare = null;
+  if (typeof fn === "function") fn();
+});
 
 function segnaInterazione() {
   ultimaInterazioneUtente = Date.now();
@@ -141,7 +167,6 @@ function formattaNomeUtenteVisibile(emailUtente) {
     : emailUtente;
 }
 
-/* --- Membro attivo su questo telefono --- */
 function ottieniMembroDispositivo() {
   const salvato = localStorage.getItem(DEVICE_MEMBER_KEY);
   return MEMBRI_CONSENTITI.includes(salvato) ? salvato : MEMBRO_PREDEFINITO;
@@ -163,7 +188,6 @@ deviceMemberSelect.addEventListener("change", (e) => {
   impostaMembroDispositivo(e.target.value);
 });
 
-/* --- Navigazione Elenco / Storico --- */
 function apriVistaStorico() {
   if (!auth.currentUser) return;
   mainListView.classList.add("hidden");
@@ -204,7 +228,6 @@ toggleEditHistoryBtn.addEventListener("click", () => {
   renderStorico();
 });
 
-/* --- Ricarica rapida pagina --- */
 reloadPageBtn.addEventListener("click", async () => {
   reloadPageBtn.classList.add("active");
   try {
@@ -218,7 +241,6 @@ reloadPageBtn.addEventListener("click", async () => {
   window.location.reload();
 });
 
-/* --- Dimensione testo globale --- */
 function applicaScalaTesto(percento) {
   const clamped = Math.max(85, Math.min(130, percento));
   document.documentElement.style.fontSize = `${(16 * clamped) / 100}px`;
@@ -248,9 +270,7 @@ fontIncreaseBtn.addEventListener("click", () => {
   applicaScalaTesto(attuale + 5);
 });
 
-fontResetBtn.addEventListener("click", () => {
-  applicaScalaTesto(100);
-});
+fontResetBtn.addEventListener("click", () => applicaScalaTesto(100));
 
 document.addEventListener("click", (e) => {
   if (
@@ -263,16 +283,11 @@ document.addEventListener("click", (e) => {
   }
 });
 
-/* --- Tracciamento ultima modifica --- */
 function registraAggiornamento(dettaglio) {
   if (!auth.currentUser) return;
   const utente = nomeOperatoreCorrente();
   const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
-  metaRef.set({
-    utente,
-    ora,
-    dettaglio: dettaglio || ""
-  }).catch(() => {});
+  metaRef.set({ utente, ora, dettaglio: dettaglio || "" }).catch(() => {});
 }
 
 function aggiornaEtichettaSync(meta) {
@@ -290,9 +305,7 @@ function trovaPersonaConVia(progId) {
   if (typeof ELETTORI_DATA === "undefined") return null;
   for (const gruppo of ELETTORI_DATA) {
     const trovata = gruppo.persone.find((p) => String(p.prog) === String(progId));
-    if (trovata) {
-      return { persona: trovata, via: gruppo.via };
-    }
+    if (trovata) return { persona: trovata, via: gruppo.via };
   }
   return null;
 }
@@ -321,19 +334,8 @@ function aggiungiVoceStorico(progId, tipo) {
   const utente = nomeOperatoreCorrente();
   const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
   const nuovoRef = storicoRef.push();
-  const voce = {
-    progId: idStr,
-    nome,
-    via,
-    tipo,
-    utente,
-    ora,
-    timestamp: Date.now()
-  };
-
-  if (nuovoRef.key) {
-    storicoSelezioni[nuovoRef.key] = voce;
-  }
+  const voce = { progId: idStr, nome, via, tipo, utente, ora, timestamp: Date.now() };
+  if (nuovoRef.key) storicoSelezioni[nuovoRef.key] = voce;
   nuovoRef.set(voce).catch(() => {});
 }
 
@@ -425,7 +427,11 @@ function renderStorico() {
       delBtn.type = "button";
       delBtn.className = "history-delete-btn";
       delBtn.textContent = "Elimina";
-      delBtn.addEventListener("click", () => rimuoviVoceStorico(entryId, item));
+      delBtn.addEventListener("click", () => {
+        chiediConferma("Elimina dallo storico", `Sei sicuro di voler rimuovere ${item.nome}?`, () => {
+          rimuoviVoceStorico(entryId, item);
+        });
+      });
       row.appendChild(delBtn);
     }
 
@@ -433,7 +439,6 @@ function renderStorico() {
   });
 }
 
-/* --- Annulla rimozione spunta --- */
 function mostraUndo(progId, nomePersona, statoPrecedente) {
   clearTimeout(undoTimer);
   ultimoUndo = { progId, statoPrecedente };
@@ -470,79 +475,94 @@ function toggleVoto(progId) {
   if (!auth.currentUser) return;
   const idStr = String(progId);
   const eraValido = !!votiSalvati[idStr];
-
-  if (!eraValido) {
-    votiSalvati[idStr] = true;
-    delete dubbiSalvati[idStr];
-    delete ricontattareSalvati[idStr];
-    votiRef.child(idStr).set(true);
-    dubbiRef.child(idStr).set(null);
-    ricontattareRef.child(idStr).set(null);
-    aggiungiVoceStorico(idStr, "sicuro");
-  } else {
-    delete votiSalvati[idStr];
-    votiRef.child(idStr).set(null);
-    rimuoviVociPrecedentiPersona(idStr);
-  }
-
   const info = trovaPersonaConVia(idStr);
   const nome = info ? info.persona.nome : `#${idStr}`;
-  registraAggiornamento(!eraValido ? `voto: ${nome}` : `rimosso: ${nome}`);
-  aggiornaVistaDati();
 
-  if (eraValido) {
-    mostraUndo(idStr, nome, true);
-  }
+  const msg = eraValido
+    ? `Sei sicuro di voler TOGLIERE il voto valido a ${nome}?`
+    : `Sei sicuro di voler segnare ${nome} come VOTO VALIDO (SÌ)?`;
+
+  chiediConferma("Conferma voto", msg, () => {
+    if (!eraValido) {
+      votiSalvati[idStr] = true;
+      delete dubbiSalvati[idStr];
+      delete ricontattareSalvati[idStr];
+      votiRef.child(idStr).set(true);
+      dubbiRef.child(idStr).set(null);
+      ricontattareRef.child(idStr).set(null);
+      aggiungiVoceStorico(idStr, "sicuro");
+    } else {
+      delete votiSalvati[idStr];
+      votiRef.child(idStr).set(null);
+      rimuoviVociPrecedentiPersona(idStr);
+    }
+
+    registraAggiornamento(!eraValido ? `voto: ${nome}` : `rimosso: ${nome}`);
+    aggiornaVistaDati();
+    if (eraValido) mostraUndo(idStr, nome, true);
+  });
 }
 
 function toggleRicontattare(progId) {
   if (!auth.currentUser) return;
   const idStr = String(progId);
   const eraDaRicontattare = !!ricontattareSalvati[idStr];
-
-  if (!eraDaRicontattare) {
-    ricontattareSalvati[idStr] = true;
-    delete votiSalvati[idStr];
-    delete dubbiSalvati[idStr];
-    ricontattareRef.child(idStr).set(true);
-    votiRef.child(idStr).set(null);
-    dubbiRef.child(idStr).set(null);
-    aggiungiVoceStorico(idStr, "ricontattare");
-  } else {
-    delete ricontattareSalvati[idStr];
-    ricontattareRef.child(idStr).set(null);
-    rimuoviVociPrecedentiPersona(idStr);
-  }
-
   const info = trovaPersonaConVia(idStr);
   const nome = info ? info.persona.nome : `#${idStr}`;
-  registraAggiornamento(!eraDaRicontattare ? `da ricontattare: ${nome}` : `ricontattare tolto: ${nome}`);
-  aggiornaVistaDati();
+
+  const msg = eraDaRicontattare
+    ? `Sei sicuro di voler TOGLIERE "Da ricontattare" a ${nome}?`
+    : `Sei sicuro di voler segnare ${nome} come DA RICONTATTARE (blu)?`;
+
+  chiediConferma("Conferma ricontatto", msg, () => {
+    if (!eraDaRicontattare) {
+      ricontattareSalvati[idStr] = true;
+      delete votiSalvati[idStr];
+      delete dubbiSalvati[idStr];
+      ricontattareRef.child(idStr).set(true);
+      votiRef.child(idStr).set(null);
+      dubbiRef.child(idStr).set(null);
+      aggiungiVoceStorico(idStr, "ricontattare");
+    } else {
+      delete ricontattareSalvati[idStr];
+      ricontattareRef.child(idStr).set(null);
+      rimuoviVociPrecedentiPersona(idStr);
+    }
+
+    registraAggiornamento(!eraDaRicontattare ? `da ricontattare: ${nome}` : `ricontattare tolto: ${nome}`);
+    aggiornaVistaDati();
+  });
 }
 
 function toggleDubbio(progId) {
   if (!auth.currentUser) return;
   const idStr = String(progId);
   const eraInDubbio = !!dubbiSalvati[idStr];
-
-  if (!eraInDubbio) {
-    dubbiSalvati[idStr] = true;
-    delete votiSalvati[idStr];
-    delete ricontattareSalvati[idStr];
-    dubbiRef.child(idStr).set(true);
-    votiRef.child(idStr).set(null);
-    ricontattareRef.child(idStr).set(null);
-    aggiungiVoceStorico(idStr, "dubbio");
-  } else {
-    delete dubbiSalvati[idStr];
-    dubbiRef.child(idStr).set(null);
-    rimuoviVociPrecedentiPersona(idStr);
-  }
-
   const info = trovaPersonaConVia(idStr);
   const nome = info ? info.persona.nome : `#${idStr}`;
-  registraAggiornamento(!eraInDubbio ? `in dubbio: ${nome}` : `dubbio tolto: ${nome}`);
-  aggiornaVistaDati();
+
+  const msg = eraInDubbio
+    ? `Sei sicuro di voler TOGLIERE "In dubbio" a ${nome}?`
+    : `Sei sicuro di voler segnare ${nome} come IN DUBBIO?`;
+
+  chiediConferma("Conferma dubbio", msg, () => {
+    if (!eraInDubbio) {
+      dubbiSalvati[idStr] = true;
+      delete votiSalvati[idStr];
+      delete ricontattareSalvati[idStr];
+      dubbiRef.child(idStr).set(true);
+      votiRef.child(idStr).set(null);
+      ricontattareRef.child(idStr).set(null);
+      aggiungiVoceStorico(idStr, "dubbio");
+    } else {
+      delete dubbiSalvati[idStr];
+      dubbiRef.child(idStr).set(null);
+      rimuoviVociPrecedentiPersona(idStr);
+    }
+
+    registraAggiornamento(!eraInDubbio ? `in dubbio: ${nome}` : `dubbio tolto: ${nome}`);
+    aggiornaVistaDati();
+  });
 }
 
 function popolaFiltroVie() {
@@ -603,10 +623,7 @@ function renderElenco() {
       if (soloInDubbio && !isDoubt) return false;
 
       if (terminiRicerca.length === 0) return true;
-
-      const testoIndicizzato = normalizzaTesto(
-        `${p.nome} ${p.indirizzo} ${gruppo.via} ${p.prog}`
-      );
+      const testoIndicizzato = normalizzaTesto(`${p.nome} ${p.indirizzo} ${gruppo.via} ${p.prog}`);
       return terminiRicerca.every((termine) => testoIndicizzato.includes(termine));
     });
 
@@ -628,9 +645,7 @@ function renderElenco() {
     const listDiv = document.createElement("div");
     listDiv.className = "via-list";
 
-    header.addEventListener("click", () => {
-      listDiv.classList.toggle("collapsed");
-    });
+    header.addEventListener("click", () => listDiv.classList.toggle("collapsed"));
 
     personeFiltrate.forEach((persona) => {
       const idStr = String(persona.prog);
@@ -647,11 +662,17 @@ function renderElenco() {
           <span class="elettore-dettagli">Nato il ${persona.nascita} • ${persona.indirizzo}</span>
         </div>
         <div class="elettore-actions">
-          <button type="button" class="callback-btn ${isCallback ? "active" : ""}" aria-pressed="${isCallback}" title="${isCallback ? "Rimuovi da ricontattare" : "Segna come da ricontattare"}">
-            <span>${isCallback ? "Ricontattare" : "Blu"}</span>
+          <button type="button" class="icon-action-btn callback-btn ${isCallback ? "active" : ""}" aria-pressed="${isCallback}" aria-label="${isCallback ? "Rimuovi da ricontattare" : "Segna come da ricontattare"}" title="Da ricontattare">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+            </svg>
           </button>
-          <button type="button" class="doubt-btn ${isDoubt ? "active" : ""}" aria-pressed="${isDoubt}" title="${isDoubt ? "Rimuovi stato in dubbio" : "Segna come in dubbio"}">
-            <span>${isDoubt ? "In dubbio" : "Dubbio"}</span>
+          <button type="button" class="icon-action-btn doubt-btn ${isDoubt ? "active" : ""}" aria-pressed="${isDoubt}" aria-label="${isDoubt ? "Rimuovi stato in dubbio" : "Segna come in dubbio"}" title="In dubbio">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"></path>
+              <circle cx="12" cy="17" r="0.8" fill="currentColor"></circle>
+            </svg>
           </button>
           <input type="checkbox" class="vote-checkbox" ${isChecked ? "checked" : ""} aria-label="Voto valido per ${persona.nome}" />
         </div>
@@ -666,7 +687,11 @@ function renderElenco() {
         e.stopPropagation();
         toggleDubbio(idStr);
       });
-      row.querySelector("input[type='checkbox']").addEventListener("change", () => toggleVoto(idStr));
+      const checkbox = row.querySelector("input[type='checkbox']");
+      checkbox.addEventListener("click", (e) => {
+        e.preventDefault();
+        toggleVoto(idStr);
+      });
 
       listDiv.appendChild(row);
     });
@@ -690,30 +715,11 @@ function aggiornaVistaDati() {
 function avviaAscoltoTempoReale() {
   if (listenerAttivi) return;
   listenerAttivi = true;
-
-  votiRef.on("value", (snapshot) => {
-    votiSalvati = snapshot.val() || {};
-    aggiornaVistaDati();
-  });
-
-  ricontattareRef.on("value", (snapshot) => {
-    ricontattareSalvati = snapshot.val() || {};
-    aggiornaVistaDati();
-  });
-
-  dubbiRef.on("value", (snapshot) => {
-    dubbiSalvati = snapshot.val() || {};
-    aggiornaVistaDati();
-  });
-
-  storicoRef.on("value", (snapshot) => {
-    storicoSelezioni = snapshot.val() || {};
-    renderStorico();
-  });
-
-  metaRef.on("value", (snapshot) => {
-    aggiornaEtichettaSync(snapshot.val());
-  });
+  votiRef.on("value", (s) => { votiSalvati = s.val() || {}; aggiornaVistaDati(); });
+  ricontattareRef.on("value", (s) => { ricontattareSalvati = s.val() || {}; aggiornaVistaDati(); });
+  dubbiRef.on("value", (s) => { dubbiSalvati = s.val() || {}; aggiornaVistaDati(); });
+  storicoRef.on("value", (s) => { storicoSelezioni = s.val() || {}; renderStorico(); });
+  metaRef.on("value", (s) => aggiornaEtichettaSync(s.val()));
 }
 
 function fermaAscoltoTempoReale() {
@@ -885,11 +891,8 @@ installBtn.addEventListener("click", async () => {
 closeIosModal.addEventListener("click", () => iosModal.classList.add("hidden"));
 
 reloadUpdateBtn.addEventListener("click", () => {
-  if (waitingWorker) {
-    waitingWorker.postMessage({ type: "SKIP_WAITING" });
-  } else {
-    window.location.reload();
-  }
+  if (waitingWorker) waitingWorker.postMessage({ type: "SKIP_WAITING" });
+  else window.location.reload();
 });
 
 impostaMembroDispositivo(ottieniMembroDispositivo());
@@ -900,8 +903,7 @@ function applicaAggiornamentoAutomaticoSeSicuro(worker) {
   waitingWorker = worker;
   updateBannerText.textContent = "Aggiornamento in corso...";
   updateBanner.classList.remove("hidden");
-  const inattivoDa = Date.now() - ultimaInterazioneUtente;
-  if (inattivoDa > 3000) {
+  if (Date.now() - ultimaInterazioneUtente > 3000) {
     worker.postMessage({ type: "SKIP_WAITING" });
   } else {
     updateBannerText.textContent = "Nuova versione pronta";
@@ -916,9 +918,7 @@ if ("serviceWorker" in navigator) {
       if (document.visibilityState === "visible") reg.update().catch(() => {});
     });
 
-    if (reg.waiting) {
-      applicaAggiornamentoAutomaticoSeSicuro(reg.waiting);
-    }
+    if (reg.waiting) applicaAggiornamentoAutomaticoSeSicuro(reg.waiting);
     reg.addEventListener("updatefound", () => {
       const nuovoWorker = reg.installing;
       if (!nuovoWorker) return;
