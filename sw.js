@@ -1,4 +1,4 @@
-const CACHE_NAME = "i-miei-voti-v3";
+const CACHE_NAME = "i-miei-voti-v4";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const ASSETS_TO_CACHE = [
 ];
 
 self.addEventListener("install", (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE))
   );
@@ -34,11 +35,9 @@ self.addEventListener("message", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
-
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Per i file principali prova prima la rete, così ricevi subito le novità
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
