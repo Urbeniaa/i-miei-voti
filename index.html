@@ -54,7 +54,7 @@
     </div>
   </header>
 
-  <!-- Pannello Dimensione Testo (collegato solo alla lente in alto) -->
+  <!-- Pannello Dimensione Testo -->
   <div id="fontSizePopover" class="font-popover hidden" role="dialog" aria-label="Regola dimensione testo">
     <span class="font-popover-label">Testo</span>
     <button id="fontDecreaseBtn" class="font-step-btn" type="button" title="Riduci testo">A-</button>
@@ -87,9 +87,8 @@
     </div>
   </section>
 
-  <!-- Contenuto App (visibile solo dopo l'accesso) -->
+  <!-- Contenuto App -->
   <main id="appMain" class="container hidden">
-    <!-- Vista Principale Elenco -->
     <div id="mainListView">
       <div class="welcome-section">
         <h1>Elenco Elettori</h1>
@@ -108,16 +107,34 @@
         </div>
       </div>
 
-      <!-- Tabella Grande Voti Validi + Da Ricontattare + In Dubbio -->
+      <!-- Riepilogo separato: Voti Validi + Da Ricontattare + In Dubbio -->
       <section class="stats-grid">
         <div class="stat-card validi-card">
           <div class="stat-top-bar green-bar"></div>
           <div class="stat-content">
             <span class="stat-number green-text" id="validiCount">0</span>
-            <span class="stat-label">VOTI VALIDI</span>
+            <span class="stat-label">VOTI VALIDI (SOLO SPUNTA VERDE)</span>
           </div>
           <div class="stat-extra">
-            <span><strong id="percentualeVoti">0%</strong> degli elettori • <strong id="ricontattareCount">0</strong> da ricontattare • <strong id="dubbiCount">0</strong> in dubbio</span>
+            <span><strong id="percentualeVoti">0%</strong> degli elettori totali</span>
+          </div>
+        </div>
+
+        <div class="stats-subgrid">
+          <div class="stat-card mini-card callback-card">
+            <div class="stat-top-bar blue-bar"></div>
+            <div class="mini-stat-content">
+              <span class="mini-stat-number blue-text" id="ricontattareCount">0</span>
+              <span class="stat-label">DA RICONTATTARE</span>
+            </div>
+          </div>
+
+          <div class="stat-card mini-card doubt-card">
+            <div class="stat-top-bar amber-bar"></div>
+            <div class="mini-stat-content">
+              <span class="mini-stat-number amber-text" id="dubbiCount">0</span>
+              <span class="stat-label">IN DUBBIO</span>
+            </div>
           </div>
         </div>
       </section>
@@ -183,7 +200,7 @@
       <section id="elencoContainer" class="elenco-container"></section>
     </div>
 
-    <!-- Vista Secondaria Storico Verificati, Da Ricontattare e In Dubbio -->
+    <!-- Vista Secondaria Storico -->
     <section id="historyView" class="history-view hidden" aria-label="Storico voti sicuri, da ricontattare e in dubbio">
       <div class="history-header-card">
         <div class="history-top-row">
@@ -203,6 +220,18 @@
       <div id="historyListContainer" class="history-list"></div>
     </section>
   </main>
+
+  <!-- Modale di Conferma Anti-Errore -->
+  <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-box confirm-box">
+      <h3 id="confirmModalTitle">Conferma azione</h3>
+      <p id="confirmModalMessage">Sei sicuro?</p>
+      <div class="confirm-actions">
+        <button id="confirmCancelBtn" class="confirm-btn cancel" type="button">Annulla</button>
+        <button id="confirmOkBtn" class="confirm-btn ok" type="button">Conferma</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Toast Annulla Rimozione Spunta -->
   <div id="undoToast" class="undo-toast hidden" role="status">
