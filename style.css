@@ -7,6 +7,7 @@
   --text-secondary: #8f95b2;
   --green-valid: #00d97e;
   --amber-doubt: #f59e0b;
+  --blue-callback: #3b82f6;
   --purple-main: #7c3aed;
   --pink-main: #ec4899;
   --icon-cyan: #58c8ff;
@@ -28,6 +29,22 @@ body {
   color: var(--text-primary);
   padding-bottom: 105px;
   min-height: 100vh;
+}
+
+/* Modalità schermata blu (quando si filtra Da ricontattare) */
+body.callback-screen-mode {
+  background-color: #091326;
+}
+
+body.callback-screen-mode .topbar {
+  background: rgba(9, 19, 38, 0.96);
+  border-bottom-color: rgba(59, 130, 246, 0.35);
+}
+
+body.callback-screen-mode .controls-card,
+body.callback-screen-mode .stat-card,
+body.callback-screen-mode .via-group {
+  border-color: rgba(59, 130, 246, 0.35);
 }
 
 .hidden {
@@ -365,6 +382,13 @@ body {
   margin-bottom: 20px;
 }
 
+.stats-subgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+
 .stat-card {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -382,8 +406,22 @@ body {
   background: linear-gradient(90deg, #00d97e, #10b981);
 }
 
+.blue-bar {
+  background: linear-gradient(90deg, #3b82f6, #2563eb);
+}
+
+.amber-bar {
+  background: linear-gradient(90deg, #f59e0b, #d97706);
+}
+
 .stat-content {
   padding: 20px 22px 14px;
+  display: flex;
+  flex-direction: column;
+}
+
+.mini-stat-content {
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
 }
@@ -394,8 +432,22 @@ body {
   line-height: 1.1;
 }
 
+.mini-stat-number {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
 .green-text {
   color: var(--green-valid);
+}
+
+.blue-text {
+  color: #60a5fa;
+}
+
+.amber-text {
+  color: #fbbf24;
 }
 
 .stat-label {
@@ -480,6 +532,7 @@ input[type="text"]:focus, select:focus {
 }
 
 .toggle-only-checked,
+.toggle-only-callback,
 .toggle-only-doubt {
   display: flex;
   align-items: center;
@@ -495,6 +548,12 @@ input[type="text"]:focus, select:focus {
 
 .toggle-only-checked input {
   accent-color: var(--green-valid);
+  width: 17px;
+  height: 17px;
+}
+
+.toggle-only-callback input {
+  accent-color: var(--blue-callback);
   width: 17px;
   height: 17px;
 }
@@ -586,6 +645,11 @@ input[type="text"]:focus, select:focus {
   background: rgba(0, 217, 126, 0.08);
 }
 
+.elettore-row.callback {
+  background: rgba(59, 130, 246, 0.2);
+  border-left: 4px solid var(--blue-callback);
+}
+
 .elettore-row.doubt {
   background: rgba(245, 158, 11, 0.09);
 }
@@ -614,6 +678,10 @@ input[type="text"]:focus, select:focus {
   color: var(--green-valid);
 }
 
+.elettore-row.callback .elettore-nome {
+  color: #93c5fd;
+}
+
 .elettore-row.doubt .elettore-nome {
   color: #fbbf24;
 }
@@ -627,6 +695,43 @@ input[type="text"]:focus, select:focus {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Pulsanti piccoli solo icona */
+.icon-action-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.icon-action-btn:active {
+  transform: scale(0.94);
+}
+
+.callback-btn {
+  background: #14223d;
+  border: 1px solid rgba(59, 130, 246, 0.6);
+  color: #93c5fd;
+}
+
+.callback-btn:hover {
+  background: rgba(59, 130, 246, 0.24);
+  border-color: #60a5fa;
+}
+
+.callback-btn.active {
+  background: rgba(37, 99, 235, 0.42);
+  border-color: #60a5fa;
+  color: #eff6ff;
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35);
 }
 
 .doubt-btn {
@@ -644,6 +749,11 @@ input[type="text"]:focus, select:focus {
   user-select: none;
   touch-action: manipulation;
   transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.doubt-btn.icon-action-btn {
+  padding: 0;
+  gap: 0;
 }
 
 .doubt-btn:hover {
@@ -777,6 +887,12 @@ input[type="text"]:focus, select:focus {
   background: rgba(0, 217, 126, 0.16);
   color: var(--green-valid);
   border: 1px solid rgba(0, 217, 126, 0.35);
+}
+
+.history-tag.ricontattare {
+  background: rgba(59, 130, 246, 0.22);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.55);
 }
 
 .history-tag.dubbio {
@@ -937,4 +1053,47 @@ input[type="text"]:focus, select:focus {
   color: #e2e8f0;
   margin-bottom: 10px;
   line-height: 1.4;
+}
+
+/* Modale di conferma anti-errore */
+.confirm-box {
+  text-align: center;
+}
+
+.confirm-box h3 {
+  color: #e2e8f0;
+  margin-bottom: 10px;
+}
+
+.confirm-box p {
+  font-size: 0.98rem;
+  color: #cbd5e1;
+  margin-bottom: 18px;
+  line-height: 1.45;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.confirm-btn {
+  flex: 1;
+  padding: 13px 14px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.confirm-btn.cancel {
+  background: #1e223a;
+  border-color: #3a4068;
+  color: #e2e8f0;
+}
+
+.confirm-btn.ok {
+  background: linear-gradient(90deg, #00d97e, #10b981);
+  color: #062116;
 }
