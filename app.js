@@ -11,7 +11,7 @@ const firebaseConfig = {
 const SUFFISSO_UTENTE = "@voti.local";
 const FONT_SCALE_KEY = "i_miei_voti_font_scale";
 const DEVICE_MEMBER_KEY = "i_miei_voti_device_member";
-const MEMBRI_CONSENTITI = ["Mattia", "Mamma", "Papà", "Zio"];
+const MEMBRI_CONSENTITI = ["Mattia", "Mamma", "Papà"];
 const MEMBRO_PREDEFINITO = MEMBRI_CONSENTITI[0];
 
 firebase.initializeApp(firebaseConfig);
