@@ -14,7 +14,7 @@
 <body>
 
   <header class="topbar">
-    <button id="historyNavBtn" class="brand brand-btn hidden" type="button" title="Apri storico verificati e in dubbio" aria-label="Apri storico verificati e in dubbio">
+    <button id="historyNavBtn" class="brand brand-btn hidden" type="button" title="Apri storico verificati, da ricontattare e in dubbio" aria-label="Apri storico verificati, da ricontattare e in dubbio">
       <div class="brand-icon" aria-hidden="true">
         <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M6 5v14"></path>
@@ -63,9 +63,9 @@
     <button id="fontResetBtn" class="font-reset-btn" type="button" title="Ripristina 100%">Reset</button>
   </div>
 
-  <!-- Banner avviso nuova versione PWA -->
+  <!-- Banner avviso / auto-aggiornamento nuova versione PWA -->
   <div id="updateBanner" class="update-banner hidden" role="status">
-    <span>Nuova versione disponibile</span>
+    <span id="updateBannerText">Nuova versione disponibile</span>
     <button id="reloadUpdateBtn" class="update-reload-btn" type="button">Ricarica</button>
   </div>
 
@@ -108,7 +108,7 @@
         </div>
       </div>
 
-      <!-- Tabella Grande Voti Validi + In Dubbio -->
+      <!-- Tabella Grande Voti Validi + Da Ricontattare + In Dubbio -->
       <section class="stats-grid">
         <div class="stat-card validi-card">
           <div class="stat-top-bar green-bar"></div>
@@ -117,7 +117,7 @@
             <span class="stat-label">VOTI VALIDI</span>
           </div>
           <div class="stat-extra">
-            <span><strong id="percentualeVoti">0%</strong> degli elettori • <strong id="dubbiCount">0</strong> in dubbio</span>
+            <span><strong id="percentualeVoti">0%</strong> degli elettori • <strong id="ricontattareCount">0</strong> da ricontattare • <strong id="dubbiCount">0</strong> in dubbio</span>
           </div>
         </div>
       </section>
@@ -147,6 +147,10 @@
           <label class="toggle-only-checked">
             <input type="checkbox" id="onlyCheckedFilter" />
             <span>Solo spuntati</span>
+          </label>
+          <label class="toggle-only-callback">
+            <input type="checkbox" id="onlyCallbackFilter" />
+            <span>Da ricontattare</span>
           </label>
           <label class="toggle-only-doubt">
             <input type="checkbox" id="onlyDoubtFilter" />
@@ -179,8 +183,8 @@
       <section id="elencoContainer" class="elenco-container"></section>
     </div>
 
-    <!-- Vista Secondaria Storico Verificati e In Dubbio -->
-    <section id="historyView" class="history-view hidden" aria-label="Storico voti sicuri e in dubbio">
+    <!-- Vista Secondaria Storico Verificati, Da Ricontattare e In Dubbio -->
+    <section id="historyView" class="history-view hidden" aria-label="Storico voti sicuri, da ricontattare e in dubbio">
       <div class="history-header-card">
         <div class="history-top-row">
           <button id="backToListBtn" class="history-back-btn" type="button">← Elenco</button>
@@ -193,7 +197,7 @@
           </button>
         </div>
         <h1 class="history-title">Storico Selezioni</h1>
-        <p class="subtitle">Solo nominativi salvati come voto sicuro o in dubbio</p>
+        <p class="subtitle">Nominativi salvati come voto sicuro, da ricontattare o in dubbio</p>
       </div>
 
       <div id="historyListContainer" class="history-list"></div>
