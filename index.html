@@ -36,6 +36,7 @@
     </div>
 
     <div class="topbar-actions">
+      <button id="manualNavBtn" class="btn-logout hidden" type="button" title="Aggiungi e gestisci nomi manuali" aria-label="Aggiungi e gestisci nomi manuali">+ Manuali</button>
       <button id="reloadPageBtn" class="btn-icon-top" type="button" title="Ricarica pagina" aria-label="Ricarica pagina">
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
@@ -204,6 +205,41 @@
       <!-- Elenco Vie ed Elettori -->
       <section id="elencoContainer" class="elenco-container"></section>
     </div>
+
+    <!-- Vista Secondaria Nomi Manuali -->
+    <section id="manualView" class="history-view hidden" aria-label="Inserimento e gestione nomi manuali">
+      <div class="history-header-card">
+        <div class="history-top-row">
+          <button id="backFromManualBtn" class="history-back-btn" type="button">← Elenco</button>
+          <span class="subtitle" id="manualCountLabel">0 nomi</span>
+        </div>
+        <h1 class="history-title">Nomi Manuali</h1>
+        <p class="subtitle">Aggiungi nominativi non presenti nell'elenco e segnali come voto sicuro, da ricontattare o in dubbio</p>
+
+        <form id="manualAddForm" class="manual-add-form" style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+          <input
+            type="text"
+            id="manualNameInput"
+            placeholder="Nome e Cognome (obbligatorio)"
+            autocomplete="off"
+            required
+          />
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input
+              type="text"
+              id="manualNoteInput"
+              placeholder="Nota / zona / telefono (opzionale)"
+              autocomplete="off"
+              style="flex:1; min-width:180px;"
+            />
+            <button id="manualAddBtn" class="btn-primary" type="submit">Aggiungi</button>
+          </div>
+          <p id="manualAddError" class="login-error hidden"></p>
+        </form>
+      </div>
+
+      <div id="manualListContainer" class="history-list"></div>
+    </section>
 
     <!-- Vista Secondaria Storico -->
     <section id="historyView" class="history-view hidden" aria-label="Storico voti sicuri, da ricontattare e in dubbio">
