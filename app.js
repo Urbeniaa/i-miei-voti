@@ -23,11 +23,13 @@ const dubbiRef = db.ref("dubbi");
 const ricontattareRef = db.ref("ricontattare");
 const metaRef = db.ref("metaAggiornamento");
 const storicoRef = db.ref("storicoSelezioni");
+const nomiManualiRef = db.ref("nomiManuali");
 
 let votiSalvati = {};
 let dubbiSalvati = {};
 let ricontattareSalvati = {};
 let storicoSelezioni = {};
+let nomiManuali = {};
 let filtroViePopolato = false;
 let listenerAttivi = false;
 let ultimoUndo = null;
@@ -50,6 +52,17 @@ const loginError = document.getElementById("loginError");
 
 const appMain = document.getElementById("appMain");
 const mainListView = document.getElementById("mainListView");
+const manualView = document.getElementById("manualView");
+const manualNavBtn = document.getElementById("manualNavBtn");
+const backFromManualBtn = document.getElementById("backFromManualBtn");
+const manualAddForm = document.getElementById("manualAddForm");
+const manualNameInput = document.getElementById("manualNameInput");
+const manualNoteInput = document.getElementById("manualNoteInput");
+const manualAddBtn = document.getElementById("manualAddBtn");
+const manualAddError = document.getElementById("manualAddError");
+const manualCountLabel = document.getElementById("manualCountLabel");
+const manualListContainer = document.getElementById("manualListContainer");
+
 const historyView = document.getElementById("historyView");
 const historyNavBtn = document.getElementById("historyNavBtn");
 const brandStatic = document.getElementById("brandStatic");
@@ -196,16 +209,34 @@ deviceMemberSelect.addEventListener("change", (e) => {
 function apriVistaStorico() {
   if (!auth.currentUser) return;
   mainListView.classList.add("hidden");
+  if (manualView) manualView.classList.add("hidden");
   historyView.classList.remove("hidden");
   historyNavBtn.classList.add("active");
+  if (manualNavBtn) manualNavBtn.classList.remove("active");
   renderStorico();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+function apriVistaManuali() {
+  if (!auth.currentUser || !manualView) return;
+  mainListView.classList.add("hidden");
+  historyView.classList.add("hidden");
+  manualView.classList.remove("hidden");
+  historyNavBtn.classList.remove("active");
+  if (manualNavBtn) manualNavBtn.classList.add("active");
+  modalitaModificaStorico = false;
+  aggiornaBottoneModificaStorico();
+  renderNomiManuali();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (manualNameInput) manualNameInput.focus();
+}
+
 function apriVistaElenco() {
   historyView.classList.add("hidden");
+  if (manualView) manualView.classList.add("hidden");
   mainListView.classList.remove("hidden");
   historyNavBtn.classList.remove("active");
+  if (manualNavBtn) manualNavBtn.classList.remove("active");
   modalitaModificaStorico = false;
   aggiornaBottoneModificaStorico();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -224,6 +255,21 @@ historyNavBtn.addEventListener("click", () => {
     apriVistaStorico();
   }
 });
+
+if (manualNavBtn) {
+  manualNavBtn.addEventListener("click", () => {
+    const manualiVisibili = manualView && !manualView.classList.contains("hidden");
+    if (manualiVisibili) {
+      apriVistaElenco();
+    } else {
+      apriVistaManuali();
+    }
+  });
+}
+
+if (backFromManualBtn) {
+  backFromManualBtn.addEventListener("click", apriVistaElenco);
+}
 
 backToListBtn.addEventListener("click", apriVistaElenco);
 
@@ -307,14 +353,22 @@ function aggiornaEtichettaSync(meta) {
 }
 
 function trovaPersonaConVia(progId) {
+  const idStr = String(progId);
+  if (nomiManuali && nomiManuali[idStr]) {
+    const m = nomiManuali[idStr];
+    return {
+      persona: { prog: idStr, nome: m.nome, nascita: "", indirizzo: m.nota || "Inserimento manuale" },
+      via: "Manuali",
+      isManuale: true
+    };
+  }
   if (typeof ELETTORI_DATA === "undefined") return null;
   for (const gruppo of ELETTORI_DATA) {
-    const trovata = gruppo.persone.find((p) => String(p.prog) === String(progId));
-    if (trovata) return { persona: trovata, via: gruppo.via };
+    const trovata = gruppo.persone.find((p) => String(p.prog) === idStr);
+    if (trovata) return { persona: trovata, via: gruppo.via, isManuale: false };
   }
   return null;
 }
-
 
 function ottieniTotaleElettori() {
   if (typeof ELETTORI_DATA === "undefined") return 1253;
@@ -383,7 +437,7 @@ function aggiungiVoceStorico(progId, tipo) {
 
   const info = trovaPersonaConVia(idStr);
   const nome = info ? info.persona.nome : `#${idStr}`;
-  const via = info ? info.via : "";
+  const via = info ? (info.isManuale ? "Manuali" : info.via) : "";
   const utente = nomeOperatoreCorrente();
   const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
   const nuovoRef = storicoRef.push();
@@ -489,6 +543,146 @@ function renderStorico() {
     }
 
     historyListContainer.appendChild(row);
+  });
+}
+
+function renderNomiManuali() {
+  if (!manualListContainer || !auth.currentUser) {
+    if (manualListContainer) manualListContainer.innerHTML = "";
+    return;
+  }
+
+  const voci = Object.entries(nomiManuali || {})
+    .filter(([, item]) => item && item.nome)
+    .map(([id, item]) => ({ id, ...item }))
+    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+  if (manualCountLabel) {
+    manualCountLabel.textContent = `${voci.length} ${voci.length === 1 ? "nome" : "nomi"}`;
+  }
+
+  manualListContainer.innerHTML = "";
+
+  if (voci.length === 0) {
+    manualListContainer.innerHTML = `<p style="text-align:center; color:#8f95b2; padding:28px;">Nessun nome manuale inserito. Scrivi un nominativo qui sopra per aggiungerlo.</p>`;
+    return;
+  }
+
+  voci.forEach((item) => {
+    const idStr = String(item.id);
+    const isChecked = !!votiSalvati[idStr];
+    const isCallback = !!ricontattareSalvati[idStr];
+    const isDoubt = !!dubbiSalvati[idStr];
+
+    const row = document.createElement("div");
+    row.className = `elettore-row ${isChecked ? "checked" : ""} ${isCallback ? "callback" : ""} ${isDoubt ? "doubt" : ""}`;
+
+    const dettagli = [];
+    if (item.nota) dettagli.push(item.nota);
+    if (item.utente) dettagli.push(`Aggiunto da ${item.utente}`);
+    if (item.ora) dettagli.push(item.ora);
+
+    row.innerHTML = `
+      <div class="elettore-info">
+        <span class="elettore-nome">${item.nome} <span class="alpha-via-pill">Manuale</span></span>
+        ${dettagli.length ? `<span class="elettore-dettagli">${dettagli.join(" • ")}</span>` : ""}
+      </div>
+      <div class="elettore-actions">
+        <button type="button" class="icon-action-btn callback-btn ${isCallback ? "active" : ""}" aria-pressed="${isCallback}" aria-label="${isCallback ? "Rimuovi da ricontattare" : "Segna come da ricontattare"}" title="Da ricontattare">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+          </svg>
+        </button>
+        <button type="button" class="icon-action-btn doubt-btn ${isDoubt ? "active" : ""}" aria-pressed="${isDoubt}" aria-label="${isDoubt ? "Rimuovi stato in dubbio" : "Segna come in dubbio"}" title="In dubbio">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"></path>
+            <circle cx="12" cy="17" r="0.8" fill="currentColor"></circle>
+          </svg>
+        </button>
+        <input type="checkbox" class="vote-checkbox" ${isChecked ? "checked" : ""} aria-label="Voto valido per ${item.nome}" />
+        <button type="button" class="history-delete-btn manual-remove-btn" title="Elimina nome manuale">✕</button>
+      </div>
+    `;
+
+    row.querySelector(".elettore-info").addEventListener("click", () => toggleVoto(idStr));
+    row.querySelector(".callback-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleRicontattare(idStr);
+    });
+    row.querySelector(".doubt-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleDubbio(idStr);
+    });
+    const checkbox = row.querySelector("input[type='checkbox']");
+    checkbox.addEventListener("click", (e) => {
+      e.preventDefault();
+      toggleVoto(idStr);
+    });
+    row.querySelector(".manual-remove-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      chiediConferma(
+        "Elimina nome manuale",
+        `Sei sicuro di voler eliminare "${item.nome}" e i relativi stati?`,
+        () => {
+          delete nomiManuali[idStr];
+          delete votiSalvati[idStr];
+          delete ricontattareSalvati[idStr];
+          delete dubbiSalvati[idStr];
+          nomiManualiRef.child(idStr).set(null);
+          votiRef.child(idStr).set(null);
+          ricontattareRef.child(idStr).set(null);
+          dubbiRef.child(idStr).set(null);
+          rimuoviVociPrecedentiPersona(idStr);
+          registraAggiornamento(`rimosso manuale: ${item.nome}`);
+          pianificaAggiornamentoVista();
+        }
+      );
+    });
+
+    manualListContainer.appendChild(row);
+  });
+}
+
+if (manualAddForm) {
+  manualAddForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!auth.currentUser) return;
+    if (manualAddError) manualAddError.classList.add("hidden");
+
+    const nome = String(manualNameInput ? manualNameInput.value : "").trim();
+    const nota = String(manualNoteInput ? manualNoteInput.value : "").trim();
+
+    if (!nome) {
+      if (manualAddError) {
+        manualAddError.textContent = "Inserisci almeno il nome e cognome.";
+        manualAddError.classList.remove("hidden");
+      }
+      return;
+    }
+
+    const id = `man_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const utente = nomeOperatoreCorrente();
+    const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+    const record = { nome, nota, utente, ora, timestamp: Date.now() };
+
+    if (manualAddBtn) manualAddBtn.disabled = true;
+    try {
+      nomiManuali[id] = record;
+      await nomiManualiRef.child(id).set(record);
+      if (manualNameInput) manualNameInput.value = "";
+      if (manualNoteInput) manualNoteInput.value = "";
+      registraAggiornamento(`aggiunto manuale: ${nome}`);
+      renderNomiManuali();
+    } catch (err) {
+      console.error("Errore salvataggio nome manuale:", err);
+      if (manualAddError) {
+        manualAddError.textContent = "Impossibile salvare il nome su Firebase.";
+        manualAddError.classList.remove("hidden");
+      }
+    } finally {
+      if (manualAddBtn) manualAddBtn.disabled = false;
+    }
   });
 }
 
@@ -715,8 +909,6 @@ function renderElenco() {
   const soloRicontattare = onlyCallbackFilter ? onlyCallbackFilter.checked : false;
   const soloInDubbio = onlyDoubtFilter.checked;
 
-  // Se l'utente è in modalità alfabetica OPPURE clicca un filtro di stato,
-  // mostra i nominativi in ordine alfabetico A–Z
   const usaOrdineAlfabetico = modalitaVista === "alpha" || soloSpuntati || soloRicontattare || soloInDubbio;
 
   elencoContainer.innerHTML = "";
@@ -818,6 +1010,7 @@ function aggiornaVistaDati() {
   aggiornaContatore();
   renderElenco();
   renderStorico();
+  renderNomiManuali();
 }
 
 function pianificaAggiornamentoVista() {
@@ -848,6 +1041,11 @@ function avviaAscoltoTempoReale() {
     (s) => { storicoSelezioni = s.val() || {}; renderStorico(); },
     (err) => console.error("Errore storicoRef:", err)
   );
+  nomiManualiRef.on(
+    "value",
+    (s) => { nomiManuali = s.val() || {}; pianificaAggiornamentoVista(); },
+    (err) => console.error("Errore nomiManualiRef:", err)
+  );
   metaRef.on(
     "value",
     (s) => aggiornaEtichettaSync(s.val()),
@@ -862,16 +1060,19 @@ function fermaAscoltoTempoReale() {
   ricontattareRef.off("value");
   dubbiRef.off("value");
   storicoRef.off("value");
+  nomiManualiRef.off("value");
   metaRef.off("value");
   listenerAttivi = false;
   votiSalvati = {};
   ricontattareSalvati = {};
   dubbiSalvati = {};
   storicoSelezioni = {};
+  nomiManuali = {};
   aggiornaContatore();
   lastSyncLabel.classList.add("hidden");
   elencoContainer.innerHTML = "";
   historyListContainer.innerHTML = "";
+  if (manualListContainer) manualListContainer.innerHTML = "";
 }
 
 loginForm.addEventListener("submit", async (e) => {
@@ -905,6 +1106,7 @@ auth.onAuthStateChanged((user) => {
     logoutBtn.classList.remove("hidden");
     fontSizeBtn.classList.remove("hidden");
     historyNavBtn.classList.remove("hidden");
+    if (manualNavBtn) manualNavBtn.classList.remove("hidden");
     brandStatic.classList.add("hidden");
     impostaMembroDispositivo(ottieniMembroDispositivo());
     activeUserLabel.textContent = `Utente: ${formattaNomeUtenteVisibile(user.email)} • Sincronizzazione live attiva`;
@@ -918,6 +1120,7 @@ auth.onAuthStateChanged((user) => {
     fontSizeBtn.classList.add("hidden");
     fontSizePopover.classList.add("hidden");
     historyNavBtn.classList.add("hidden");
+    if (manualNavBtn) manualNavBtn.classList.add("hidden");
     brandStatic.classList.remove("hidden");
     loginScreen.classList.remove("hidden");
   }
@@ -978,10 +1181,17 @@ function generaPdfVoti() {
     else if (dubbiSalvati[idStr]) dubbi.push(riga);
   });
 
+  Object.entries(nomiManuali || {}).forEach(([idStr, item]) => {
+    if (!item || !item.nome) return;
+    const riga = [item.nome, "Manuale", item.nota || "Inserimento manuale"];
+    if (votiSalvati[idStr]) validi.push(riga);
+    else if (ricontattareSalvati[idStr]) ricontattare.push(riga);
+    else if (dubbiSalvati[idStr]) dubbi.push(riga);
+  });
+
   const dataOggi = new Date().toLocaleDateString("it-IT");
   const oraOggi = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 
-  // Intestazione
   doc.setFillColor(13, 14, 26);
   doc.rect(0, 0, 210, 28, "F");
   doc.setTextColor(255, 255, 255);
@@ -993,7 +1203,6 @@ function generaPdfVoti() {
   doc.setTextColor(200, 210, 235);
   doc.text(`Generato il ${dataOggi} alle ${oraOggi}  •  Operatore: ${nomeOperatoreCorrente()}`, 14, 21);
 
-  // Riquadri riepilogo numerico
   const boxY = 35;
   const boxW = 58;
   const boxH = 18;
@@ -1090,9 +1299,13 @@ document.getElementById("importFile").addEventListener("change", (e) => {
       const importVoti = parsed && parsed.voti ? parsed.voti : parsed;
       const importRic = parsed && parsed.ricontattare ? parsed.ricontattare : {};
       const importDubbi = parsed && parsed.dubbi ? parsed.dubbi : {};
+      const importManuali = parsed && parsed.nomiManuali ? parsed.nomiManuali : {};
       votiRef.set({ ...votiSalvati, ...importVoti });
       ricontattareRef.set({ ...ricontattareSalvati, ...importRic });
       dubbiRef.set({ ...dubbiSalvati, ...importDubbi });
+      if (Object.keys(importManuali).length > 0) {
+        nomiManualiRef.set({ ...nomiManuali, ...importManuali });
+      }
       registraAggiornamento("importazione JSON");
       alert("Voti importati e sincronizzati con successo!");
     } catch {
