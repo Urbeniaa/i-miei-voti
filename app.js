@@ -11,6 +11,7 @@ const firebaseConfig = {
 const SUFFISSO_UTENTE = "@voti.local";
 const FONT_SCALE_KEY = "i_miei_voti_font_scale";
 const DEVICE_MEMBER_KEY = "i_miei_voti_device_member";
+const VIEW_MODE_KEY = "i_miei_voti_view_mode";
 const MEMBRI_CONSENTITI = ["Mattia", "Mamma", "Papà", "Zio"];
 const MEMBRO_PREDEFINITO = MEMBRI_CONSENTITI[0];
 
@@ -38,6 +39,7 @@ let swRegistration = null;
 let modalitaModificaStorico = false;
 let ultimaInterazioneUtente = 0;
 let azioneDaConfermare = null;
+let modalitaVista = localStorage.getItem(VIEW_MODE_KEY) === "alpha" ? "alpha" : "via";
 
 const loginScreen = document.getElementById("loginScreen");
 const loginForm = document.getElementById("loginForm");
@@ -84,6 +86,8 @@ const onlyCheckedFilter = document.getElementById("onlyCheckedFilter");
 const onlyCallbackFilter = document.getElementById("onlyCallbackFilter");
 const onlyDoubtFilter = document.getElementById("onlyDoubtFilter");
 const elencoContainer = document.getElementById("elencoContainer");
+const viewByViaBtn = document.getElementById("viewByViaBtn");
+const viewAlphabeticalBtn = document.getElementById("viewAlphabeticalBtn");
 
 const confirmModal = document.getElementById("confirmModal");
 const confirmModalTitle = document.getElementById("confirmModalTitle");
@@ -309,6 +313,54 @@ function trovaPersonaConVia(progId) {
     if (trovata) return { persona: trovata, via: gruppo.via };
   }
   return null;
+}
+
+
+function ottieniTotaleElettori() {
+  if (typeof ELETTORI_DATA === "undefined") return 1253;
+  let tot = 0;
+  for (const gruppo of ELETTORI_DATA) {
+    tot += Array.isArray(gruppo.persone) ? gruppo.persone.length : 0;
+  }
+  return tot || 1253;
+}
+
+function ottieniElencoPiattoOrdinato() {
+  if (typeof ELETTORI_DATA === "undefined") return [];
+  const lista = [];
+  ELETTORI_DATA.forEach((gruppo) => {
+    (gruppo.persone || []).forEach((p) => {
+      lista.push({ persona: p, via: gruppo.via });
+    });
+  });
+  lista.sort((a, b) =>
+    String(a.persona.nome || "").localeCompare(String(b.persona.nome || ""), "it", { sensitivity: "base" }) ||
+    (Number(a.persona.prog) - Number(b.persona.prog))
+  );
+  return lista;
+}
+
+function aggiornaBottoniVista() {
+  if (!viewByViaBtn || !viewAlphabeticalBtn) return;
+  const isAlpha = modalitaVista === "alpha";
+  viewByViaBtn.classList.toggle("active", !isAlpha);
+  viewByViaBtn.setAttribute("aria-selected", String(!isAlpha));
+  viewAlphabeticalBtn.classList.toggle("active", isAlpha);
+  viewAlphabeticalBtn.setAttribute("aria-selected", String(isAlpha));
+}
+
+function impostaModalitaVista(modo) {
+  modalitaVista = modo === "alpha" ? "alpha" : "via";
+  localStorage.setItem(VIEW_MODE_KEY, modalitaVista);
+  aggiornaBottoniVista();
+  renderElenco();
+}
+
+if (viewByViaBtn) {
+  viewByViaBtn.addEventListener("click", () => impostaModalitaVista("via"));
+}
+if (viewAlphabeticalBtn) {
+  viewAlphabeticalBtn.addEventListener("click", () => impostaModalitaVista("alpha"));
 }
 
 function rimuoviVociPrecedentiPersona(idStr) {
@@ -584,8 +636,62 @@ function aggiornaContatore() {
   validiCountEl.textContent = totaleVoti;
   if (ricontattareCountEl) ricontattareCountEl.textContent = totaleRicontattare;
   dubbiCountEl.textContent = totaleDubbi;
-  const perc = ((totaleVoti / 1253) * 100).toFixed(1);
+  const totaleElettori = ottieniTotaleElettori();
+  const perc = ((totaleVoti / totaleElettori) * 100).toFixed(1);
   percentualeVotiEl.textContent = `${perc}%`;
+}
+
+function creaRigaElettore(persona, viaNome, mostraViaBadge) {
+  const idStr = String(persona.prog);
+  const isChecked = !!votiSalvati[idStr];
+  const isCallback = !!ricontattareSalvati[idStr];
+  const isDoubt = !!dubbiSalvati[idStr];
+
+  const row = document.createElement("div");
+  row.className = `elettore-row ${isChecked ? "checked" : ""} ${isCallback ? "callback" : ""} ${isDoubt ? "doubt" : ""}`;
+
+  const viaBadge = mostraViaBadge && viaNome
+    ? `<span class="alpha-via-pill">${viaNome}</span>`
+    : "";
+
+  row.innerHTML = `
+    <div class="elettore-info">
+      <span class="elettore-nome">${persona.nome}${viaBadge}</span>
+      <span class="elettore-dettagli">Nato il ${persona.nascita} • ${persona.indirizzo}</span>
+    </div>
+    <div class="elettore-actions">
+      <button type="button" class="icon-action-btn callback-btn ${isCallback ? "active" : ""}" aria-pressed="${isCallback}" aria-label="${isCallback ? "Rimuovi da ricontattare" : "Segna come da ricontattare"}" title="Da ricontattare">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+        </svg>
+      </button>
+      <button type="button" class="icon-action-btn doubt-btn ${isDoubt ? "active" : ""}" aria-pressed="${isDoubt}" aria-label="${isDoubt ? "Rimuovi stato in dubbio" : "Segna come in dubbio"}" title="In dubbio">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"></path>
+          <circle cx="12" cy="17" r="0.8" fill="currentColor"></circle>
+        </svg>
+      </button>
+      <input type="checkbox" class="vote-checkbox" ${isChecked ? "checked" : ""} aria-label="Voto valido per ${persona.nome}" />
+    </div>
+  `;
+
+  row.querySelector(".elettore-info").addEventListener("click", () => toggleVoto(idStr));
+  row.querySelector(".callback-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleRicontattare(idStr);
+  });
+  row.querySelector(".doubt-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleDubbio(idStr);
+  });
+  const checkbox = row.querySelector("input[type='checkbox']");
+  checkbox.addEventListener("click", (e) => {
+    e.preventDefault();
+    toggleVoto(idStr);
+  });
+
+  return row;
 }
 
 function renderElenco() {
@@ -599,6 +705,8 @@ function renderElenco() {
     return;
   }
 
+  aggiornaBottoniVista();
+
   const terminiRicerca = normalizzaTesto(searchInput.value)
     .split(/\s+/)
     .filter(Boolean);
@@ -607,14 +715,18 @@ function renderElenco() {
   const soloRicontattare = onlyCallbackFilter ? onlyCallbackFilter.checked : false;
   const soloInDubbio = onlyDoubtFilter.checked;
 
+  // Se l'utente è in modalità alfabetica OPPURE clicca un filtro di stato,
+  // mostra i nominativi in ordine alfabetico A–Z
+  const usaOrdineAlfabetico = modalitaVista === "alpha" || soloSpuntati || soloRicontattare || soloInDubbio;
+
   elencoContainer.innerHTML = "";
   let risultatiTrovati = 0;
 
-  ELETTORI_DATA.forEach((gruppo) => {
-    if (viaSelezionata !== "TUTTE" && gruppo.via !== viaSelezionata) return;
-
-    const personeFiltrate = gruppo.persone.filter((p) => {
-      const idStr = String(p.prog);
+  if (usaOrdineAlfabetico) {
+    const elencoPiatto = ottieniElencoPiattoOrdinato();
+    const filtrati = elencoPiatto.filter(({ persona, via }) => {
+      if (viaSelezionata !== "TUTTE" && via !== viaSelezionata) return false;
+      const idStr = String(persona.prog);
       const isChecked = !!votiSalvati[idStr];
       const isCallback = !!ricontattareSalvati[idStr];
       const isDoubt = !!dubbiSalvati[idStr];
@@ -624,83 +736,78 @@ function renderElenco() {
       if (soloInDubbio && !isDoubt) return false;
 
       if (terminiRicerca.length === 0) return true;
-      const testoIndicizzato = normalizzaTesto(`${p.nome} ${p.indirizzo} ${gruppo.via} ${p.prog}`);
+      const testoIndicizzato = normalizzaTesto(`${persona.nome} ${persona.indirizzo} ${via} ${persona.prog}`);
       return terminiRicerca.every((termine) => testoIndicizzato.includes(termine));
     });
 
-    if (personeFiltrate.length === 0) return;
-    risultatiTrovati += personeFiltrate.length;
+    risultatiTrovati = filtrati.length;
 
-    const votiNellaVia = gruppo.persone.filter((p) => votiSalvati[String(p.prog)]).length;
+    if (filtrati.length > 0) {
+      const card = document.createElement("div");
+      card.className = "via-group";
 
-    const viaCard = document.createElement("div");
-    viaCard.className = "via-group";
+      let titoloLista = "Ordine alfabetico (A–Z)";
+      if (soloSpuntati) titoloLista = "Voti validi (A–Z)";
+      else if (soloRicontattare) titoloLista = "Da ricontattare (A–Z)";
+      else if (soloInDubbio) titoloLista = "In dubbio (A–Z)";
 
-    const header = document.createElement("div");
-    header.className = "via-header";
-    header.innerHTML = `
-      <span class="via-title">${gruppo.via}</span>
-      <span class="via-badge">${votiNellaVia} / ${gruppo.persone.length} voti</span>
-    `;
-
-    const listDiv = document.createElement("div");
-    listDiv.className = "via-list";
-
-    header.addEventListener("click", () => listDiv.classList.toggle("collapsed"));
-
-    personeFiltrate.forEach((persona) => {
-      const idStr = String(persona.prog);
-      const isChecked = !!votiSalvati[idStr];
-      const isCallback = !!ricontattareSalvati[idStr];
-      const isDoubt = !!dubbiSalvati[idStr];
-
-      const row = document.createElement("div");
-      row.className = `elettore-row ${isChecked ? "checked" : ""} ${isCallback ? "callback" : ""} ${isDoubt ? "doubt" : ""}`;
-
-      row.innerHTML = `
-        <div class="elettore-info">
-          <span class="elettore-nome">${persona.nome}</span>
-          <span class="elettore-dettagli">Nato il ${persona.nascita} • ${persona.indirizzo}</span>
-        </div>
-        <div class="elettore-actions">
-          <button type="button" class="icon-action-btn callback-btn ${isCallback ? "active" : ""}" aria-pressed="${isCallback}" aria-label="${isCallback ? "Rimuovi da ricontattare" : "Segna come da ricontattare"}" title="Da ricontattare">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
-            </svg>
-          </button>
-          <button type="button" class="icon-action-btn doubt-btn ${isDoubt ? "active" : ""}" aria-pressed="${isDoubt}" aria-label="${isDoubt ? "Rimuovi stato in dubbio" : "Segna come in dubbio"}" title="In dubbio">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9"></circle>
-              <path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"></path>
-              <circle cx="12" cy="17" r="0.8" fill="currentColor"></circle>
-            </svg>
-          </button>
-          <input type="checkbox" class="vote-checkbox" ${isChecked ? "checked" : ""} aria-label="Voto valido per ${persona.nome}" />
-        </div>
+      const header = document.createElement("div");
+      header.className = "alpha-group-header";
+      header.innerHTML = `
+        <span class="alpha-group-title">${titoloLista}</span>
+        <span class="via-badge">${filtrati.length} nominativi</span>
       `;
 
-      row.querySelector(".elettore-info").addEventListener("click", () => toggleVoto(idStr));
-      row.querySelector(".callback-btn").addEventListener("click", (e) => {
-        e.stopPropagation();
-        toggleRicontattare(idStr);
-      });
-      row.querySelector(".doubt-btn").addEventListener("click", (e) => {
-        e.stopPropagation();
-        toggleDubbio(idStr);
-      });
-      const checkbox = row.querySelector("input[type='checkbox']");
-      checkbox.addEventListener("click", (e) => {
-        e.preventDefault();
-        toggleVoto(idStr);
+      const listDiv = document.createElement("div");
+      listDiv.className = "via-list";
+
+      filtrati.forEach(({ persona, via }) => {
+        listDiv.appendChild(creaRigaElettore(persona, via, true));
       });
 
-      listDiv.appendChild(row);
+      card.appendChild(header);
+      card.appendChild(listDiv);
+      elencoContainer.appendChild(card);
+    }
+  } else {
+    ELETTORI_DATA.forEach((gruppo) => {
+      if (viaSelezionata !== "TUTTE" && gruppo.via !== viaSelezionata) return;
+
+      const personeFiltrate = gruppo.persone.filter((p) => {
+        if (terminiRicerca.length === 0) return true;
+        const testoIndicizzato = normalizzaTesto(`${p.nome} ${p.indirizzo} ${gruppo.via} ${p.prog}`);
+        return terminiRicerca.every((termine) => testoIndicizzato.includes(termine));
+      });
+
+      if (personeFiltrate.length === 0) return;
+      risultatiTrovati += personeFiltrate.length;
+
+      const votiNellaVia = gruppo.persone.filter((p) => votiSalvati[String(p.prog)]).length;
+
+      const viaCard = document.createElement("div");
+      viaCard.className = "via-group";
+
+      const header = document.createElement("div");
+      header.className = "via-header";
+      header.innerHTML = `
+        <span class="via-title">${gruppo.via}</span>
+        <span class="via-badge">${votiNellaVia} / ${gruppo.persone.length} voti</span>
+      `;
+
+      const listDiv = document.createElement("div");
+      listDiv.className = "via-list";
+
+      header.addEventListener("click", () => listDiv.classList.toggle("collapsed"));
+
+      personeFiltrate.forEach((persona) => {
+        listDiv.appendChild(creaRigaElettore(persona, gruppo.via, false));
+      });
+
+      viaCard.appendChild(header);
+      viaCard.appendChild(listDiv);
+      elencoContainer.appendChild(viaCard);
     });
-
-    viaCard.appendChild(header);
-    viaCard.appendChild(listDiv);
-    elencoContainer.appendChild(viaCard);
-  });
+  }
 
   if (risultatiTrovati === 0) {
     elencoContainer.innerHTML = `<p style="text-align:center; color:#8f95b2; padding:30px;">Nessun nominativo trovato.</p>`;
@@ -848,17 +955,125 @@ onlyDoubtFilter.addEventListener("change", () => {
   renderElenco();
 });
 
-document.getElementById("exportBtn").addEventListener("click", () => {
+function generaPdfVoti() {
   if (!auth.currentUser) return;
-  const payload = { voti: votiSalvati, ricontattare: ricontattareSalvati, dubbi: dubbiSalvati };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `voti_validi_${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-});
+  if (!window.jspdf || !window.jspdf.jsPDF) {
+    alert("Libreria PDF non caricata. Ricarica la pagina con connessione attiva e riprova.");
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const elenco = ottieniElencoPiattoOrdinato();
+
+  const validi = [];
+  const ricontattare = [];
+  const dubbi = [];
+
+  elenco.forEach(({ persona, via }) => {
+    const idStr = String(persona.prog);
+    const riga = [persona.nome, persona.nascita || "-", persona.indirizzo || via || "-"];
+    if (votiSalvati[idStr]) validi.push(riga);
+    else if (ricontattareSalvati[idStr]) ricontattare.push(riga);
+    else if (dubbiSalvati[idStr]) dubbi.push(riga);
+  });
+
+  const dataOggi = new Date().toLocaleDateString("it-IT");
+  const oraOggi = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+
+  // Intestazione
+  doc.setFillColor(13, 14, 26);
+  doc.rect(0, 0, 210, 28, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(17);
+  doc.text("I Miei Voti - Riepilogo Elettori", 14, 13);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9.5);
+  doc.setTextColor(200, 210, 235);
+  doc.text(`Generato il ${dataOggi} alle ${oraOggi}  •  Operatore: ${nomeOperatoreCorrente()}`, 14, 21);
+
+  // Riquadri riepilogo numerico
+  const boxY = 35;
+  const boxW = 58;
+  const boxH = 18;
+  const gap = 4;
+
+  const boxes = [
+    { label: "VOTI VALIDI", count: validi.length, bg: [232, 248, 240], fg: [6, 95, 70] },
+    { label: "DA RICONTATTARE", count: ricontattare.length, bg: [235, 244, 255], fg: [30, 64, 175] },
+    { label: "IN DUBBIO", count: dubbi.length, bg: [255, 247, 230], fg: [146, 64, 14] }
+  ];
+
+  boxes.forEach((b, idx) => {
+    const x = 14 + idx * (boxW + gap);
+    doc.setFillColor(...b.bg);
+    doc.roundedRect(x, boxY, boxW, boxH, 2.5, 2.5, "F");
+    doc.setTextColor(...b.fg);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.text(String(b.count), x + 6, boxY + 9);
+    doc.setFontSize(7.5);
+    doc.text(b.label, x + 6, boxY + 14.5);
+  });
+
+  let currentY = boxY + boxH + 10;
+
+  function aggiungiSezioneTabella(titolo, righe, coloreHeader) {
+    if (currentY > 255) {
+      doc.addPage();
+      currentY = 18;
+    }
+    doc.setTextColor(30, 41, 59);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11.5);
+    doc.text(`${titolo} (${righe.length})`, 14, currentY);
+    currentY += 3;
+
+    if (righe.length === 0) {
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(9.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text("Nessun nominativo registrato in questa categoria.", 14, currentY + 5);
+      currentY += 13;
+      return;
+    }
+
+    doc.autoTable({
+      startY: currentY,
+      head: [["Nominativo", "Nascita", "Indirizzo"]],
+      body: righe,
+      theme: "striped",
+      styles: { fontSize: 8.5, cellPadding: 2.5, textColor: [30, 41, 59] },
+      headStyles: { fillColor: coloreHeader, textColor: [255, 255, 255], fontStyle: "bold" },
+      columnStyles: {
+        0: { cellWidth: 74, fontStyle: "bold" },
+        1: { cellWidth: 26 },
+        2: { cellWidth: 82 }
+      },
+      margin: { left: 14, right: 14 }
+    });
+    currentY = doc.lastAutoTable.finalY + 10;
+  }
+
+  aggiungiSezioneTabella("Voti Validi (A–Z)", validi, [16, 185, 129]);
+  aggiungiSezioneTabella("Da Ricontattare (A–Z)", ricontattare, [37, 99, 235]);
+  aggiungiSezioneTabella("In Dubbio (A–Z)", dubbi, [217, 119, 6]);
+
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(148, 163, 184);
+    doc.text(`Pagina ${i} di ${pageCount} • Riepilogo generato da I Miei Voti`, 14, 290);
+  }
+
+  const nomeFile = `riepilogo_voti_${new Date().toISOString().slice(0, 10)}.pdf`;
+  doc.save(nomeFile);
+}
+
+document.getElementById("exportBtn").addEventListener("click", generaPdfVoti);
 
 document.getElementById("importBtn").addEventListener("click", () => {
   if (!auth.currentUser) return;
