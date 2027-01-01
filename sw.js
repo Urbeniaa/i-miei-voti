@@ -1,4 +1,4 @@
-const CACHE_NAME = "i-miei-voti-v6";
+const CACHE_NAME = "i-miei-voti-v7";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
