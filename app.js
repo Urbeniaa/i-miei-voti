@@ -380,16 +380,33 @@ function ottieniTotaleElettori() {
 }
 
 function ottieniElencoPiattoOrdinato() {
-  if (typeof ELETTORI_DATA === "undefined") return [];
   const lista = [];
-  ELETTORI_DATA.forEach((gruppo) => {
-    (gruppo.persone || []).forEach((p) => {
-      lista.push({ persona: p, via: gruppo.via });
+
+  if (typeof ELETTORI_DATA !== "undefined") {
+    ELETTORI_DATA.forEach((gruppo) => {
+      (gruppo.persone || []).forEach((p) => {
+        lista.push({ persona: p, via: gruppo.via, isManuale: false });
+      });
+    });
+  }
+
+  Object.entries(nomiManuali || {}).forEach(([id, item]) => {
+    if (!item || !item.nome) return;
+    lista.push({
+      persona: {
+        prog: id,
+        nome: item.nome,
+        nascita: "",
+        indirizzo: item.nota || "Inserimento manuale"
+      },
+      via: "Manuali",
+      isManuale: true
     });
   });
+
   lista.sort((a, b) =>
     String(a.persona.nome || "").localeCompare(String(b.persona.nome || ""), "it", { sensitivity: "base" }) ||
-    (Number(a.persona.prog) - Number(b.persona.prog))
+    String(a.persona.prog).localeCompare(String(b.persona.prog), "it")
   );
   return lista;
 }
@@ -824,14 +841,28 @@ function popolaFiltroVie() {
 }
 
 function aggiornaContatore() {
-  const totaleVoti = Object.values(votiSalvati).filter(Boolean).length;
-  const totaleRicontattare = Object.values(ricontattareSalvati).filter(Boolean).length;
-  const totaleDubbi = Object.values(dubbiSalvati).filter(Boolean).length;
+  const idsManuali = new Set(
+    Object.entries(nomiManuali || {})
+      .filter(([, item]) => item && item.nome)
+      .map(([id]) => String(id))
+  );
+
+  const totaleVoti = Object.entries(votiSalvati || {})
+    .filter(([, attivo]) => Boolean(attivo))
+    .length;
+  const totaleRicontattare = Object.entries(ricontattareSalvati || {})
+    .filter(([, attivo]) => Boolean(attivo))
+    .length;
+  const totaleDubbi = Object.entries(dubbiSalvati || {})
+    .filter(([, attivo]) => Boolean(attivo))
+    .length;
+
   validiCountEl.textContent = totaleVoti;
   if (ricontattareCountEl) ricontattareCountEl.textContent = totaleRicontattare;
   dubbiCountEl.textContent = totaleDubbi;
-  const totaleElettori = ottieniTotaleElettori();
-  const perc = ((totaleVoti / totaleElettori) * 100).toFixed(1);
+
+  const totaleElettori = ottieniTotaleElettori() + idsManuali.size;
+  const perc = totaleElettori > 0 ? ((totaleVoti / totaleElettori) * 100).toFixed(1) : "0.0";
   percentualeVotiEl.textContent = `${perc}%`;
 }
 
@@ -848,10 +879,14 @@ function creaRigaElettore(persona, viaNome, mostraViaBadge) {
     ? `<span class="alpha-via-pill">${viaNome}</span>`
     : "";
 
+  const dettagliTesto = persona.nascita
+    ? `Nato il ${persona.nascita} • ${persona.indirizzo}`
+    : (persona.indirizzo || "Inserimento manuale");
+
   row.innerHTML = `
     <div class="elettore-info">
       <span class="elettore-nome">${persona.nome}${viaBadge}</span>
-      <span class="elettore-dettagli">Nato il ${persona.nascita} • ${persona.indirizzo}</span>
+      <span class="elettore-dettagli">${dettagliTesto}</span>
     </div>
     <div class="elettore-actions">
       <button type="button" class="icon-action-btn callback-btn ${isCallback ? "active" : ""}" aria-pressed="${isCallback}" aria-label="${isCallback ? "Rimuovi da ricontattare" : "Segna come da ricontattare"}" title="Da ricontattare">
@@ -1173,17 +1208,13 @@ function generaPdfVoti() {
   const ricontattare = [];
   const dubbi = [];
 
-  elenco.forEach(({ persona, via }) => {
+  elenco.forEach(({ persona, via, isManuale }) => {
     const idStr = String(persona.prog);
-    const riga = [persona.nome, persona.nascita || "-", persona.indirizzo || via || "-"];
-    if (votiSalvati[idStr]) validi.push(riga);
-    else if (ricontattareSalvati[idStr]) ricontattare.push(riga);
-    else if (dubbiSalvati[idStr]) dubbi.push(riga);
-  });
-
-  Object.entries(nomiManuali || {}).forEach(([idStr, item]) => {
-    if (!item || !item.nome) return;
-    const riga = [item.nome, "Manuale", item.nota || "Inserimento manuale"];
+    const riga = [
+      persona.nome,
+      isManuale ? "Manuale" : (persona.nascita || "-"),
+      persona.indirizzo || via || "-"
+    ];
     if (votiSalvati[idStr]) validi.push(riga);
     else if (ricontattareSalvati[idStr]) ricontattare.push(riga);
     else if (dubbiSalvati[idStr]) dubbi.push(riga);
