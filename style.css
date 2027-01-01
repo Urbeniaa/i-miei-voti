@@ -162,6 +162,19 @@ body.callback-screen-mode .via-group {
   cursor: pointer;
 }
 
+#manualNavBtn {
+  background: rgba(88, 200, 255, 0.12);
+  border-color: rgba(88, 200, 255, 0.38);
+  color: var(--icon-cyan);
+}
+
+#manualNavBtn:hover,
+#manualNavBtn.active {
+  background: rgba(88, 200, 255, 0.24);
+  border-color: var(--icon-cyan);
+  color: #ffffff;
+}
+
 /* Pannello Dimensione Testo */
 .font-popover {
   position: fixed;
@@ -781,7 +794,7 @@ input[type="text"]:focus, select:focus {
   cursor: pointer;
 }
 
-/* Vista Storico */
+/* Vista Storico e Nomi Manuali */
 .history-view {
   display: flex;
   flex-direction: column;
@@ -838,6 +851,42 @@ input[type="text"]:focus, select:focus {
   font-size: 1.5rem;
   font-weight: 800;
   margin-bottom: 4px;
+}
+
+.manual-add-form .btn-primary {
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+#manualListContainer .elettore-row {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+#manualListContainer .elettore-row.checked {
+  background: rgba(0, 217, 126, 0.08);
+  border-color: rgba(0, 217, 126, 0.35);
+}
+
+#manualListContainer .elettore-row.callback {
+  background: rgba(59, 130, 246, 0.2);
+  border-left: 4px solid var(--blue-callback);
+}
+
+#manualListContainer .elettore-row.doubt {
+  background: rgba(245, 158, 11, 0.09);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.manual-remove-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
 }
 
 .history-list {
@@ -1097,7 +1146,6 @@ input[type="text"]:focus, select:focus {
   background: linear-gradient(90deg, #00d97e, #10b981);
   color: #062116;
 }
-
 
 /* Switch Per vie / Ordine alfabetico (A-Z) */
 .view-switch-row {
